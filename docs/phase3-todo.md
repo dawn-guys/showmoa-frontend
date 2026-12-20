@@ -1,0 +1,273 @@
+# Phase 3 — 품질·운영 고도화 Todo
+
+> 기준일: 2026-12-20. `phase.md`의 Out of Scope 중 Phase 2에서 처리되지 않은 항목을 기준으로 잡았다.
+> 각 항목은 **현재 상태 → 할 작업 → 고도화 방법 → 확인 방법** 순서로 적었다.
+> **규칙: 작업에 들어가기 전에 반드시 0번(Lighthouse 기준 측정)을 먼저 하고, 각 작업이 끝날 때마다 같은 조건으로 다시 재서 비교한다.**
+
+## Phase 1 Out of Scope 처리 현황
+
+| 항목 | 상태 |
+| --- | --- |
+| 실제 API 연동, API 클라이언트 | Phase 2에서 처리 (`phase2-todo.md`) |
+| 실제 인증·세션·OAuth | Phase 2에서 처리 |
+| `proxy.ts` 가드 | Phase 2에서 기본 가드 처리됨 → 3번은 보완 |
+| 서버 상태 튜닝 (캐시, 재시도, 프리패치) | **남음** — `QueryClient`가 기본값 그대로 |
+| 소셜 로그인 인앱 브라우저 감지 | **남음** |
+| 성능 최적화 | **남음** |
+| PWA | **남음** |
+
+## 작업 순서 (제안)
+
+0. Lighthouse 기준 측정 (필수, 가장 먼저)
+1. 서버 상태 튜닝 → 재측정
+2. 성능 최적화 → 재측정
+3. proxy 가드 보완
+4. 인앱 브라우저 감지
+5. PWA → 재측정 (PWA·설치 가능 여부)
+6. 최종 측정 → 전후 비교표 완성
+
+서버 상태 튜닝과 성능 최적화는 수치에 영향을 주므로 하나씩 끝내고 재야 어떤 작업이 얼마나 효과가 있었는지 분리해서 말할 수 있다.
+
+---
+
+## 0. Lighthouse 기준 측정 (작업 전 필수)
+
+목적: Phase 3 작업 전의 수치를 기록해 두고, 작업 후 같은 조건으로 다시 재서 개선 폭을 숫자로 보여준다. 기준값 없이 최적화를 시작하지 않는다.
+
+### 측정 조건 (전후 모두 동일하게)
+
+- [ ] **프로덕션 빌드**로 잰다: `pnpm build && pnpm start` 또는 Vercel Preview URL. `pnpm dev`는 측정하지 않는다(개발 모드라 수치가 의미 없음).
+- [ ] Chrome 시크릿 창(확장 프로그램 영향 제거), DevTools → Lighthouse
+- [ ] 모드 Navigation, 기기 **Mobile**, 카테고리 Performance · Accessibility · Best Practices · SEO
+- [ ] 같은 페이지를 **3~5회** 재고 **중앙값**을 기록한다(한 번 값은 편차가 큼)
+- [ ] 같은 기기·같은 네트워크에서 잰다. 가능하면 CLI로 고정: `npx lighthouse <URL> --preset=perf --form-factor=mobile --output=html --output-path=./lighthouse/<page>-before.html`
+- [ ] 로그인 필요한 화면(찜·캘린더)은 로그인 상태 쿠키가 있는 프로필로 재거나, 측정 대상에서 빼고 비로그인 화면 위주로 잰다. 어느 쪽인지 표에 적는다.
+
+### 측정 대상 페이지
+
+| 페이지 | 경로 | 이유 |
+| --- | --- | --- |
+| 홈 | `/` | 첫 진입, 스플래시·주목 포스터(LCP 후보) |
+| 검색 | `/search` | 무한 스크롤 목록, 필터 |
+| 상세 | `/detail/{id}` | 포스터 이미지, 미니맵 |
+| 지도 | `/map` | 네이버 지도 스크립트 |
+| 찜 / 캘린더 | `/wishlist`, `/calendar` | 로그인 상태 화면 |
+
+### 기록할 지표
+
+- [ ] Performance 점수, **LCP, INP(또는 TBT), CLS**, FCP, Speed Index
+- [ ] Accessibility · Best Practices · SEO 점수
+- [ ] 번들 크기: `pnpm build` 출력의 라우트별 First Load JS
+- [ ] 네트워크: 홈 진입 시 API 요청 수 (DevTools Network, 중복 요청 확인용)
+- [ ] Vercel Speed Insights 실사용 값(있으면) — 실험실 수치(Lighthouse)와 같이 본다
+
+### 기록 위치
+
+- [ ] `docs/lighthouse/` 폴더에 HTML 리포트 저장 (`<page>-before.html`, `<page>-after.html`)
+- [ ] 이 문서 맨 아래 **전후 비교표**에 중앙값을 채운다
+
+---
+
+## 1. 서버 상태 튜닝 (TanStack Query)
+
+**현재 상태**: `providers.tsx`가 `new QueryClient()` 기본값이다. 기본 staleTime 0이라 화면을 오갈 때마다 다시 요청하고, 실패하면 4xx도 3번 재시도한다. 개별 지정은 `useAuth`(retry false), `useHolidayDates`(staleTime 24h, retry false)뿐이다.
+
+### 할 작업
+
+- [ ] `QueryClient` 전역 기본값 설정 (`providers.tsx`)
+  - `staleTime`: 기본 60초 정도로 두고 데이터별로 덮어쓰기
+  - `gcTime`: 기본 5분 유지
+  - `refetchOnWindowFocus`: 모바일 앱 전환 시 과도한 재요청 막기 위해 false 검토
+- [ ] 재시도 정책: `retry: (count, error) => isApiError(error) && error.status < 500 ? false : count < 1`
+  - 400·401·403·404·409는 재시도해도 결과가 같으니 즉시 실패
+  - 5xx·네트워크 오류만 1회
+- [ ] 데이터별 staleTime 표 작성 후 각 훅에 반영
+
+| 데이터 | 훅 | staleTime 제안 | 근거 |
+| --- | --- | --- | --- |
+| 지역 목록 | `useAreas` | `Infinity` | 거의 바뀌지 않음 |
+| 공휴일 | `useHolidayDates` | 24h (유지) | 임시공휴일 반영 |
+| 공연 상세 | `usePerformanceDetail` | 10분 | KOPIS 동기화 주기 기준, 백엔드와 확인 |
+| 공연 목록·검색·카테고리 | `useSearchPerformances` 등 | 5분 | |
+| 인기 순위 | `usePopularRanking` | 집계 주기 (백엔드 확인) | |
+| 지도 공연장 | `useTheatres` | 10분 | |
+| 찜 목록·캘린더 | `useWishlist`, `useCalendar` | 30초~1분 | 변경은 `useToggleWishlist`가 무효화 |
+| 내 정보 | `useAuth` | 5분 | 로그인·로그아웃 시 직접 갱신 |
+
+- [ ] 쿼리 키 팩토리 도입 (`src/shared/lib/query-keys.ts`)
+  - 예: `queryKeys.calendar.month("2026-12")`, `queryKeys.wishlist.list()`
+  - `useToggleWishlist`의 무효화 대상이 문자열로 흩어져 있어 오타 위험 → 팩토리로 한 곳에서 관리
+
+### 고도화 방법
+
+- [ ] **프리패치**
+  - 공연 카드가 화면에 들어오거나 터치 시작 시 `queryClient.prefetchQuery`로 상세 미리 받기 → 상세 진입 시 스켈레톤 없이 바로 표시
+  - 캘린더 진입 시 이전·다음 달을 미리 받기 → 월 이동이 즉시 표시
+- [ ] **초기 데이터 재사용**: 목록 응답에 있는 필드(제목·포스터)를 상세 쿼리의 `placeholderData`로 써서 체감 로딩 줄이기
+- [ ] 무한 스크롤 `maxPages` 지정 → 찜·검색 목록을 오래 내려도 메모리 일정
+- [ ] 전역 에러 처리 일원화: `QueryCache`/`MutationCache`의 `onError`에서 세션 만료(refresh 실패 후 401) 시 공통 토스트 + `/login` 이동
+- [ ] `@tanstack/react-query-devtools`를 개발 모드에서만 붙여 캐시 상태 확인
+
+### 확인 방법
+
+- [ ] 홈 → 상세 → 뒤로가기 시 홈 API가 다시 호출되지 않는지 (Network 탭 요청 수 전후 비교)
+- [ ] 404 상세 진입 시 요청이 1번만 가는지
+- [ ] 재측정: 홈·상세 Lighthouse, 요청 수 비교표 기록
+
+---
+
+## 2. 성능 최적화
+
+**현재 상태**: `@vercel/speed-insights` 설치됨. `next/image`는 헤더·로그인·스플래시·가입 완료에서만 쓰고 공연 포스터 처리 방식은 점검이 필요하다. 아이콘 패키지 2개(`@solar-icons/react`, `lucide-react`), `motion`, 네이버 지도, Pretendard 가변 폰트(약 2MB)가 들어가 있다.
+
+**원칙**: 0번에서 잰 수치 중 가장 나쁜 지표부터 손댄다. 측정 없이 "좋다더라" 최적화는 하지 않는다.
+
+### 할 작업
+
+- [ ] **LCP (포스터 이미지)**
+  - 공연 포스터를 모두 `next/image`로 통일, `sizes` 지정 (모바일 320~480px 기준)
+  - 첫 화면 주목 포스터만 `priority`(또는 `fetchPriority="high"`), 나머지는 lazy
+  - KOPIS 포스터가 `http`라 Best Practices의 혼합 콘텐츠 경고 여부 확인 → `next/image` 최적화 경유로 https 제공되는지 확인
+- [ ] **CLS**: 포스터·카드에 고정 비율(`aspect-ratio`) 지정, 스켈레톤과 실제 콘텐츠 크기 맞추기
+- [ ] **번들 크기**
+  - `@next/bundle-analyzer`로 라우트별 번들 확인
+  - 아이콘 패키지 하나로 정리하거나 개별 import 확인
+  - `motion`을 쓰는 화면만 로드되는지 확인, 무거운 오버레이(필터 시트, 월 선택)는 `next/dynamic`
+- [ ] **지도**: 네이버 지도 스크립트가 `/map`·상세 미니맵에서만, 화면에 보일 때만 로드되는지 (`naver-map-script.tsx`)
+- [ ] **폰트**: Pretendard 서브셋(한글 2,350자 + 영문) 또는 `next/font/local` 설정 점검, `display: swap`
+- [ ] **홈 스플래시**: 애니메이션이 LCP 요소를 가리거나 늦추는지 확인 → 재방문 시 생략 조건 점검
+- [ ] **INP**: 검색 입력·필터 토글에서 긴 작업이 있는지 Performance 패널로 확인
+
+### 고도화 방법
+
+- [ ] 상세 페이지를 서버 컴포넌트 + 서버 프리패치(`HydrationBoundary`)로 바꿔 첫 화면을 HTML로 내려주기 → LCP·SEO 동시 개선
+- [ ] 긴 목록 가상화(`@tanstack/react-virtual`) — 찜·검색 목록이 수백 개일 때만, 측정 결과 보고 결정
+- [ ] 성능 예산 정하기: 예) 모바일 Performance 90 이상, LCP 2.5초 이하, CLS 0.1 이하, 라우트별 First Load JS 상한
+- [ ] Lighthouse CI(GitHub Actions)로 PR마다 예산 초과 여부 확인 — 여유 있으면
+
+### 확인 방법
+
+- [ ] 변경 하나마다 해당 페이지만 재측정해 효과 기록 (예: "포스터 priority 적용 → 홈 LCP 3.8s → 2.4s")
+- [ ] 마지막에 전체 페이지 재측정 → 비교표
+
+---
+
+## 3. proxy 가드 보완
+
+**현재 상태**: matcher `/login`, `/notification`, `/password/update`, `/setting/withdraw`. refreshToken 쿠키(`sm_rt`) 존재만 본다(UX 게이트, 실제 차단은 백엔드 401). 찜·캘린더는 `GuestGate` 컴포넌트로 처리한다.
+
+### 할 작업
+
+- [ ] 로그인 후 원래 화면으로 돌아오기: 가드가 `/login?next=<원래 경로>`로 보내고, 로그인 성공 시 `next`로 이동
+- [ ] `next`는 `/`로 시작하는 내부 경로만 허용 (`//evil.com`, `https://` 차단 → 오픈 리다이렉트 방지)
+- [ ] 소셜 로그인 콜백(`/oauth/callback`)에서도 `next` 유지
+- [ ] 로그인 상태에서 `/signup`, `/password/find` 접근 시 홈으로 보낼지 결정 후 matcher 반영
+- [ ] 쿠키 이름 상수 중복(`proxy.ts`, `backend.server.ts`) — 값이 어긋나면 가드가 조용히 깨지므로 주석 + 간단한 테스트로 고정
+
+### 고도화 방법
+
+- [ ] 가드 화면(`proxy`)과 부분 노출 화면(`GuestGate`) 기준을 표로 정리해 spec에 반영
+- [ ] 세션 만료로 튕길 때 "다시 로그인해 주세요" 안내를 로그인 화면에 표시 (`?reason=expired`)
+
+### 확인 방법
+
+- [ ] 비로그인으로 `/setting/withdraw` 접근 → 로그인 → `/setting/withdraw` 복귀
+- [ ] `/login?next=https://example.com` → 홈으로 이동 (외부로 안 나감)
+
+---
+
+## 4. 소셜 로그인 인앱 브라우저 감지
+
+**현재 상태**: 처리 없음. 카카오톡·인스타그램 등 인앱 브라우저에서 구글 로그인은 `disallowed_useragent`로 막힌다. 공연 링크를 카톡으로 공유하는 경우가 많아 실제로 자주 마주칠 상황이다.
+
+### 할 작업
+
+- [ ] 인앱 판별 유틸 `src/shared/lib/in-app-browser.ts`
+  - User-Agent 패턴: `KAKAOTALK`, `Instagram`, `FBAN|FBAV`, `NAVER(inapp`, `Line/`, `everytimeApp` 등
+  - 하이드레이션 불일치 방지를 위해 클라이언트(`useEffect`)에서만 판별
+- [ ] 로그인 화면에서 인앱이면 구글 버튼 대신(또는 위에) 안내 배너: "카카오톡 안에서는 구글 로그인이 안 돼요. 외부 브라우저로 열어 주세요"
+- [ ] 외부 브라우저로 열기 버튼
+  - 카카오톡: `kakaotalk://web/openExternal?url=<현재 URL>`
+  - 안드로이드 기타 인앱: `intent://<host><path>#Intent;scheme=https;package=com.android.chrome;end`
+  - iOS 기타 인앱: 자동 전환 불가 → URL 복사 버튼 + "Safari에서 열기" 안내
+- [ ] 카카오 로그인은 카카오톡 인앱에서 정상 동작하는지 따로 확인 (막을 필요 없을 수 있음)
+- [ ] 이메일 로그인은 인앱에서도 그대로 허용
+
+### 고도화 방법
+
+- [ ] 카카오톡 인앱 진입 시 로그인 화면에 오기 전에 자동으로 외부 브라우저 전환 (공유 링크로 들어온 첫 화면 기준) — UX 보고 결정
+- [ ] 인앱 진입 비율을 Vercel Analytics 이벤트로 남겨 우선순위 판단
+
+### 확인 방법
+
+- [ ] 실제 기기: 카카오톡(iOS·안드로이드), 인스타그램, 네이버 앱에서 링크 열고 로그인 시도
+- [ ] 일반 Chrome·Safari에서는 배너가 안 보이는지
+
+---
+
+## 5. PWA
+
+**현재 상태**: manifest·서비스 워커 없음.
+
+### 할 작업
+
+- [ ] `src/app/manifest.ts` 작성 — `name`, `short_name`("쇼모아"), `start_url: "/"`, `display: "standalone"`, `theme_color`, `background_color`
+- [ ] 아이콘: 192·512px, maskable 버전 (디자인 자산 `/mnt/project-files/design` 활용)
+- [ ] iOS: `apple-touch-icon`, `appleWebApp` 메타데이터, status bar 스타일, safe-area 여백 (blueprint 모바일 규칙)
+- [ ] 오프라인 안내 페이지 (네트워크 없을 때 빈 화면 대신)
+
+### 고도화 방법
+
+- [ ] 서비스 워커로 정적 자산(폰트·아이콘·JS) 캐시 → 재방문 속도 개선 (Serwist 등 Next.js 16 호환 여부 확인 후)
+- [ ] 홈 화면 추가 안내: 안드로이드 `beforeinstallprompt`, iOS는 "공유 → 홈 화면에 추가" 안내 시트
+- [ ] 알림 기능이 웹 푸시로 가면 서비스 워커와 함께 설계 (iOS는 홈 화면 설치 후에만 푸시 가능)
+
+### 확인 방법
+
+- [ ] Lighthouse / DevTools Application 탭에서 설치 가능(installable) 확인
+- [ ] 안드로이드 Chrome·iOS Safari에서 홈 화면 추가 후 standalone으로 열리는지
+
+---
+
+## 6. 그 밖의 후보 (논의 필요)
+
+- [ ] 알림 API가 Phase 2에서 안 나오면 여기로 이동
+- [ ] 에러 모니터링 (Sentry 등) 도입 여부
+- [ ] E2E 테스트 (Playwright) — 로그인, 찜 → 캘린더 표시, 탈퇴 흐름
+- [ ] SEO/공유: 상세 페이지 `generateMetadata` + OG 이미지
+- [ ] 접근성 재점검 (accessibility.md 기준, 실제 데이터로)
+
+---
+
+## 전후 비교표 (측정 후 채우기)
+
+조건: 프로덕션 빌드 / Mobile / 시크릿 창 / 3~5회 중앙값. 측정일과 커밋을 함께 적는다.
+
+| 페이지 | 시점 | 측정일·커밋 | Perf | LCP | INP/TBT | CLS | FCP | A11y | BP | SEO | First Load JS |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `/` | Before | | | | | | | | | | |
+| `/` | After | | | | | | | | | | |
+| `/search` | Before | | | | | | | | | | |
+| `/search` | After | | | | | | | | | | |
+| `/detail/{id}` | Before | | | | | | | | | | |
+| `/detail/{id}` | After | | | | | | | | | | |
+| `/map` | Before | | | | | | | | | | |
+| `/map` | After | | | | | | | | | | |
+| `/wishlist` | Before | | | | | | | | | | |
+| `/wishlist` | After | | | | | | | | | | |
+
+### 작업별 효과 기록
+
+| 작업 | 대상 페이지 | 지표 | Before | After |
+| --- | --- | --- | --- | --- |
+| 예) 주목 포스터 priority | `/` | LCP | | |
+| 예) QueryClient staleTime | `/` → `/detail` → 뒤로 | API 요청 수 | | |
+
+## Phase 3 완료 조건
+
+- 0번 기준 측정과 최종 측정이 같은 조건으로 기록돼 있고, 전후 비교표가 채워져 있다.
+- QueryClient 정책과 staleTime 표가 코드에 반영됐다.
+- 성능 예산(예: 모바일 Perf 90, LCP 2.5초, CLS 0.1)을 주요 페이지가 만족하거나, 못 미치는 이유가 기록돼 있다.
+- 인앱 브라우저에서 소셜 로그인이 막히지 않는다(외부 브라우저 유도 포함).
+- 로그인 후 원래 화면으로 돌아오고, 오픈 리다이렉트가 막혀 있다.
+- 홈 화면에 설치 가능한 PWA manifest가 있다.
