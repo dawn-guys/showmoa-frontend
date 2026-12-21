@@ -25,9 +25,9 @@
 - [x] 동시 refresh 합치기 (`backend.server.ts` inFlightRefresh)
 - [x] 토큰 httpOnly 쿠키 보관 (accessToken, refreshToken `sm_rt`)
 - [x] `proxy.ts` 로그인 가드 — `/login`, `/notification`, `/password/update`, `/setting/withdraw`
-- [ ] `next.config.ts`의 `picsum.photos` MOCK 호스트 제거
-- [ ] `example.com`(백엔드 시드 [테스트] 포스터) 호스트 — 운영 데이터 정리 후 제거 여부 결정
-- [ ] `src/app/test/page.tsx` 테스트 페이지 — 배포 전 제거 또는 비공개 처리
+- [ ] `next.config.ts`의 `picsum.photos` MOCK 호스트 제거 — #73
+- [ ] `example.com`(백엔드 시드 [테스트] 포스터) 호스트 — 운영 데이터 정리 후 제거 여부 결정 — #73
+- [ ] `src/app/test/page.tsx` 테스트 페이지 — 배포 전 제거 또는 비공개 처리 — #73
 
 ## 2. 인증
 
@@ -48,7 +48,7 @@
 - [x] 공통 `EmailVerification` 컴포넌트·`useEmailVerification` 훅이 purpose를 받음
 - [x] `/signup` → `SIGNUP`, `emailExists` true면 토스트 "이미 가입된 이메일이에요. 로그인해 주세요", 인증번호 단계로 안 넘어감
 - [x] `/password/find`, `/password/update` → `PASSWORD_RESET`
-- [ ] dev 서버 api-docs에 `purpose`·`emailExists`·`sent` 반영 확인 후 `EmailSendResponse`의 선택(`?`) 필드를 필수로 정리
+- [ ] dev 서버 api-docs에 `purpose`·`emailExists`·`sent` 반영 확인 후 `EmailSendResponse`의 선택(`?`) 필드를 필수로 정리 — #73
 - [ ] 직접 테스트: 네트워크 탭에서 각 화면의 purpose 값 확인
 - [ ] 직접 테스트: 가입 안 된 이메일로 비밀번호 찾기 시 토스트 동작
 - [ ] 직접 테스트: 로그인 상태 비밀번호 변경이 `PASSWORD_RESET`으로 통과되는지
@@ -88,7 +88,7 @@
 - [x] 지도 공연장 `GET /api/theatres`, 검색 `/api/theatres/search`, 공연장별 공연 `/api/theatres/{id}/performances`
 - [ ] 상세 지번 주소·건물명 — 오너 결정: (a) 백엔드 계약에 추가 → MOCK 교체, (b) 화면에서 제거 → `mocks/detail.ts`·`useBlockedDetailFields` 삭제
 
-## 7. 알림 (계약 대기)
+## 7. 알림 (계약 대기 — 2026-12-20 기준 백엔드에 알림 API 없음)
 
 - [ ] 백엔드와 알림 API 계약 확정 (목록, 안 읽은 개수, 읽음 처리)
 - [ ] `useUnreadNotifications` queryFn 실제 요청으로 교체
@@ -100,6 +100,6 @@
 ## Phase 2 완료 조건 (제안)
 
 - `src/` 안에 `// MOCK:` 주석과 `src/shared/mocks/` 파일이 하나도 남지 않는다(또는 남은 항목이 오너 결정으로 Phase 3에 명시적으로 넘어가 있다).
-- 위 "직접 테스트" 항목을 dev 서버에서 모두 확인했다.
+- 위 "직접 테스트" 항목을 dev 서버에서 모두 확인했다. — #82
 - `pnpm typecheck`, `pnpm lint`가 통과한다.
 - 확인이 끝나면 `phase.md`의 Current Phase를 Phase 2 완료 / Phase 3로 갱신한다.

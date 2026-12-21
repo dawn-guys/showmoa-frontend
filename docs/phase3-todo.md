@@ -18,30 +18,30 @@
 
 ## 작업 순서 (제안)
 
-0. Lighthouse 기준 측정 (필수, 가장 먼저)
-1. 서버 상태 튜닝 → 재측정
-2. 성능 최적화 → 재측정
-3. proxy 가드 보완
-4. 인앱 브라우저 감지
-5. PWA → 재측정 (PWA·설치 가능 여부)
-6. 최종 측정 → 전후 비교표 완성
+0. Lighthouse 기준 측정 (필수, 가장 먼저) — #72
+1. 서버 상태 튜닝 → 재측정 — #74, #75
+2. 성능 최적화 → 재측정 — #76, #77
+3. proxy 가드 보완 — #78
+4. 인앱 브라우저 감지 — #79
+5. PWA → 재측정 (PWA·설치 가능 여부) — #80
+6. 최종 측정 → 전후 비교표 완성 — #81
 
 서버 상태 튜닝과 성능 최적화는 수치에 영향을 주므로 하나씩 끝내고 재야 어떤 작업이 얼마나 효과가 있었는지 분리해서 말할 수 있다.
 
 ---
 
-## 0. Lighthouse 기준 측정 (작업 전 필수)
+## 0. Lighthouse 기준 측정 (작업 전 필수) — #72
 
 목적: Phase 3 작업 전의 수치를 기록해 두고, 작업 후 같은 조건으로 다시 재서 개선 폭을 숫자로 보여준다. 기준값 없이 최적화를 시작하지 않는다.
 
 ### 측정 조건 (전후 모두 동일하게)
 
-- [ ] **프로덕션 빌드**로 잰다: `pnpm build && pnpm start` 또는 Vercel Preview URL. `pnpm dev`는 측정하지 않는다(개발 모드라 수치가 의미 없음).
-- [ ] Chrome 시크릿 창(확장 프로그램 영향 제거), DevTools → Lighthouse
-- [ ] 모드 Navigation, 기기 **Mobile**, 카테고리 Performance · Accessibility · Best Practices · SEO
-- [ ] 같은 페이지를 **3~5회** 재고 **중앙값**을 기록한다(한 번 값은 편차가 큼)
-- [ ] 같은 기기·같은 네트워크에서 잰다. 가능하면 CLI로 고정: `npx lighthouse <URL> --preset=perf --form-factor=mobile --output=html --output-path=./lighthouse/<page>-before.html`
-- [ ] 로그인 필요한 화면(찜·캘린더)은 로그인 상태 쿠키가 있는 프로필로 재거나, 측정 대상에서 빼고 비로그인 화면 위주로 잰다. 어느 쪽인지 표에 적는다.
+- [x] **프로덕션 빌드**로 잰다: `pnpm build && pnpm start` 또는 Vercel Preview URL. `pnpm dev`는 측정하지 않는다(개발 모드라 수치가 의미 없음).
+- [x] Chrome 시크릿 창(확장 프로그램 영향 제거), DevTools → Lighthouse — Lighthouse CLI가 새 프로필로 띄운 헤드리스 Chrome으로 대신했다(확장 프로그램 없음)
+- [x] 모드 Navigation, 기기 **Mobile**, 카테고리 Performance · Accessibility · Best Practices · SEO
+- [x] 같은 페이지를 **3~5회** 재고 **중앙값**을 기록한다(한 번 값은 편차가 큼)
+- [x] 같은 기기·같은 네트워크에서 잰다. 가능하면 CLI로 고정 — 4개 카테고리를 모두 보려고 `--preset=perf` 대신 모바일 기본 설정으로 쟀다. 명령은 `docs/lighthouse/README.md`
+- [x] 로그인 필요한 화면(찜·캘린더)은 로그인 상태 쿠키가 있는 프로필로 재거나, 측정 대상에서 빼고 비로그인 화면 위주로 잰다. 어느 쪽인지 표에 적는다. — `/wishlist`는 비로그인 안내 화면으로 쟀고, `/calendar`는 재지 않았다
 
 ### 측정 대상 페이지
 
@@ -55,20 +55,36 @@
 
 ### 기록할 지표
 
-- [ ] Performance 점수, **LCP, INP(또는 TBT), CLS**, FCP, Speed Index
-- [ ] Accessibility · Best Practices · SEO 점수
-- [ ] 번들 크기: `pnpm build` 출력의 라우트별 First Load JS
-- [ ] 네트워크: 홈 진입 시 API 요청 수 (DevTools Network, 중복 요청 확인용)
-- [ ] Vercel Speed Insights 실사용 값(있으면) — 실험실 수치(Lighthouse)와 같이 본다
+- [x] Performance 점수, **LCP, INP(또는 TBT), CLS**, FCP, Speed Index — Lighthouse 내비게이션 측정에는 INP가 없어 TBT를 적었다
+- [x] Accessibility · Best Practices · SEO 점수
+- [x] 번들 크기: `pnpm build` 출력의 라우트별 First Load JS — Next.js 16 빌드 출력에는 이 값이 없어 Lighthouse의 페이지별 스크립트 전송량(압축)으로 대신 적었다
+- [x] 네트워크: 홈 진입 시 API 요청 수 (DevTools Network, 중복 요청 확인용) — 4건(`users/me` 401, `performances`, `performances/popular`, `performances/search`), 중복 없음
+- [ ] Vercel Speed Insights 실사용 값(있으면) — 실험실 수치(Lighthouse)와 같이 본다 — GitHub에 배포 기록이 없어 아직 확인 못 함
 
 ### 기록 위치
 
-- [ ] `docs/lighthouse/` 폴더에 HTML 리포트 저장 (`<page>-before.html`, `<page>-after.html`)
-- [ ] 이 문서 맨 아래 **전후 비교표**에 중앙값을 채운다
+- [x] `docs/lighthouse/` 폴더에 HTML 리포트 저장 (`<page>-before.html`, `<page>-after.html`)
+- [x] 이 문서 맨 아래 **전후 비교표**에 중앙값을 채운다
+
+### 기준 측정 결과 (2026-12-20, `e6bd509`)
+
+- **LCP가 모든 페이지에서 13~16초다.** Pretendard 가변 폰트(2,010KB)를 `next/font/local` 기본값(`preload: true`)으로 모든 페이지가 미리 받는다. 느린 4G 조건에서 이 파일이 대역폭을 거의 다 쓴다.
+  - 텍스트가 LCP인 `/search`·`/map`·`/wishlist`는 LCP 시간의 96~97%가 렌더 지연이다.
+  - 페이지 전송량 2.4~2.9MB 중 약 2MB가 이 폰트다.
+- **홈·상세의 LCP 요소는 포스터 뒤 흐림 배경 이미지다.** `aria-hidden`, `loading="lazy"`인 장식용 이미지이고, LCP 시간의 60~72%가 로드 지연이다.
+- **Accessibility 96**: 홈·상세·찜에 `color-contrast`, 홈에 `label-content-name-mismatch`.
+- **Best Practices 96**: 콘솔 오류 두 가지.
+  - 비로그인 상태 `GET /api/users/me` 401
+  - `/_vercel/speed-insights/script.js` 404: 로컬 서버에만 있는 오류, Vercel에서는 나지 않는다
+- **CLS**는 모든 페이지 0.001 이하, **SEO**는 모두 100.
+- **TBT**는 회차마다 편차가 크다(홈 193~209ms, 검색 532~691ms). 같은 PC에서 서버와 측정을 함께 돌려 일부 회차에 "CPU가 예상보다 느리다" 경고가 있었다.
+- `/map`은 네이버 지도 클라이언트 ID 없이 쟀다. 지도 스크립트·공연장 요청이 없는 상태다.
+
+→ 가장 나쁜 지표는 LCP이고, 원인은 폰트가 가장 크다. 성능 작업은 #77의 폰트 항목부터 하고, 이어서 #76(LCP 이미지)을 한다.
 
 ---
 
-## 1. 서버 상태 튜닝 (TanStack Query)
+## 1. 서버 상태 튜닝 (TanStack Query) — #74, #75
 
 **현재 상태**: `providers.tsx`가 `new QueryClient()` 기본값이다. 기본 staleTime 0이라 화면을 오갈 때마다 다시 요청하고, 실패하면 4xx도 3번 재시도한다. 개별 지정은 `useAuth`(retry false), `useHolidayDates`(staleTime 24h, retry false)뿐이다.
 
@@ -116,9 +132,9 @@
 
 ---
 
-## 2. 성능 최적화
+## 2. 성능 최적화 — #76, #77
 
-**현재 상태**: `@vercel/speed-insights` 설치됨. `next/image`는 헤더·로그인·스플래시·가입 완료에서만 쓰고 공연 포스터 처리 방식은 점검이 필요하다. 아이콘 패키지 2개(`@solar-icons/react`, `lucide-react`), `motion`, 네이버 지도, Pretendard 가변 폰트(약 2MB)가 들어가 있다.
+**현재 상태**: `@vercel/speed-insights` 설치됨. 공연 포스터는 이미 `next/image`와 `sizes`를 쓰지만, 홈·상세의 LCP 요소인 흐림 배경 이미지가 `loading="lazy"`다. 아이콘 패키지 2개(`@solar-icons/react`, `lucide-react`), `motion`, 네이버 지도가 들어가 있다. Pretendard 가변 폰트(2,010KB)는 모든 페이지가 preload로 받는다(0번 기준 측정 결과 참고).
 
 **원칙**: 0번에서 잰 수치 중 가장 나쁜 지표부터 손댄다. 측정 없이 "좋다더라" 최적화는 하지 않는다.
 
@@ -152,7 +168,7 @@
 
 ---
 
-## 3. proxy 가드 보완
+## 3. proxy 가드 보완 — #78
 
 **현재 상태**: matcher `/login`, `/notification`, `/password/update`, `/setting/withdraw`. refreshToken 쿠키(`sm_rt`) 존재만 본다(UX 게이트, 실제 차단은 백엔드 401). 찜·캘린더는 `GuestGate` 컴포넌트로 처리한다.
 
@@ -176,7 +192,7 @@
 
 ---
 
-## 4. 소셜 로그인 인앱 브라우저 감지
+## 4. 소셜 로그인 인앱 브라우저 감지 — #79
 
 **현재 상태**: 처리 없음. 카카오톡·인스타그램 등 인앱 브라우저에서 구글 로그인은 `disallowed_useragent`로 막힌다. 공연 링크를 카톡으로 공유하는 경우가 많아 실제로 자주 마주칠 상황이다.
 
@@ -205,7 +221,7 @@
 
 ---
 
-## 5. PWA
+## 5. PWA — #80
 
 **현재 상태**: manifest·서비스 워커 없음.
 
@@ -231,7 +247,7 @@
 
 ## 6. 그 밖의 후보 (논의 필요)
 
-- [ ] 알림 API가 Phase 2에서 안 나오면 여기로 이동
+- [ ] 알림 API가 Phase 2에서 안 나오면 여기로 이동 (2026-12-20 기준 백엔드에 알림 API 없음)
 - [ ] 에러 모니터링 (Sentry 등) 도입 여부
 - [ ] E2E 테스트 (Playwright) — 로그인, 찜 → 캘린더 표시, 탈퇴 흐름
 - [ ] SEO/공유: 상세 페이지 `generateMetadata` + OG 이미지
@@ -243,17 +259,19 @@
 
 조건: 프로덕션 빌드 / Mobile / 시크릿 창 / 3~5회 중앙값. 측정일과 커밋을 함께 적는다.
 
-| 페이지 | 시점 | 측정일·커밋 | Perf | LCP | INP/TBT | CLS | FCP | A11y | BP | SEO | First Load JS |
+값은 페이지마다 5회 잰 것 중 Performance 점수가 중앙값인 회차의 값이다. 회차별 값과 측정 방법은 `docs/lighthouse/README.md`에 있다. 마지막 칸은 First Load JS 대신 Lighthouse의 스크립트 전송량(압축)이다. `/detail`은 3083번 공연, `/wishlist`는 비로그인 화면이다.
+
+| 페이지 | 시점 | 측정일·커밋 | Perf | LCP | INP/TBT | CLS | FCP | A11y | BP | SEO | JS 전송량 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `/` | Before | | | | | | | | | | |
+| `/` | Before | 12-20·`e6bd509` | 71 | 16.4s | 209ms | 0.001 | 1.3s | 96 | 96 | 100 | 437KB |
 | `/` | After | | | | | | | | | | |
-| `/search` | Before | | | | | | | | | | |
+| `/search` | Before | 12-20·`e6bd509` | 59 | 13.1s | 601ms | 0 | 1.3s | 100 | 96 | 100 | 437KB |
 | `/search` | After | | | | | | | | | | |
-| `/detail/{id}` | Before | | | | | | | | | | |
+| `/detail/{id}` | Before | 12-20·`e6bd509` | 62 | 13.9s | 510ms | 0 | 0.8s | 96 | 96 | 100 | 347KB |
 | `/detail/{id}` | After | | | | | | | | | | |
-| `/map` | Before | | | | | | | | | | |
+| `/map` | Before | 12-20·`e6bd509` | 64 | 13.1s | 428ms | 0 | 0.8s | 100 | 96 | 100 | 422KB |
 | `/map` | After | | | | | | | | | | |
-| `/wishlist` | Before | | | | | | | | | | |
+| `/wishlist` | Before | 12-20·`e6bd509` | 59 | 14.5s | 629ms | 0 | 0.8s | 96 | 96 | 100 | 549KB |
 | `/wishlist` | After | | | | | | | | | | |
 
 ### 작업별 효과 기록
