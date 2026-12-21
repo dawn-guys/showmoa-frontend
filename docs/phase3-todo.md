@@ -134,7 +134,7 @@
 
 ## 2. 성능 최적화 — #76, #77
 
-**현재 상태**: `@vercel/speed-insights` 설치됨. 공연 포스터는 이미 `next/image`와 `sizes`를 쓰지만, 홈·상세의 LCP 요소인 흐림 배경 이미지가 `loading="lazy"`다. 아이콘 패키지 2개(`@solar-icons/react`, `lucide-react`), `motion`, 네이버 지도가 들어가 있다. Pretendard 가변 폰트(2,010KB)는 모든 페이지가 preload로 받는다(0번 기준 측정 결과 참고).
+**현재 상태**: `@vercel/speed-insights` 설치됨. 공연 포스터는 이미 `next/image`와 `sizes`를 쓰지만, 홈·상세의 LCP 요소인 흐림 배경 이미지가 `loading="lazy"`다. 아이콘 패키지 2개(`@solar-icons/react`, `lucide-react`), `motion`, 네이버 지도가 들어가 있다. Pretendard는 글자 묶음별 파일로 나눠 화면에 나온 글자가 든 묶음만 받는다(#77).
 
 **원칙**: 0번에서 잰 수치 중 가장 나쁜 지표부터 손댄다. 측정 없이 "좋다더라" 최적화는 하지 않는다.
 
@@ -145,14 +145,14 @@
   - 첫 화면 주목 포스터만 `priority`(또는 `fetchPriority="high"`), 나머지는 lazy
   - KOPIS 포스터가 `http`라 Best Practices의 혼합 콘텐츠 경고 여부 확인 → `next/image` 최적화 경유로 https 제공되는지 확인
 - [ ] **CLS**: 포스터·카드에 고정 비율(`aspect-ratio`) 지정, 스켈레톤과 실제 콘텐츠 크기 맞추기
-- [ ] **번들 크기**
-  - `@next/bundle-analyzer`로 라우트별 번들 확인
-  - 아이콘 패키지 하나로 정리하거나 개별 import 확인
-  - `motion`을 쓰는 화면만 로드되는지 확인, 무거운 오버레이(필터 시트, 월 선택)는 `next/dynamic`
-- [ ] **지도**: 네이버 지도 스크립트가 `/map`·상세 미니맵에서만, 화면에 보일 때만 로드되는지 (`naver-map-script.tsx`)
-- [ ] **폰트**: Pretendard 서브셋(한글 2,350자 + 영문) 또는 `next/font/local` 설정 점검, `display: swap`
-- [ ] **홈 스플래시**: 애니메이션이 LCP 요소를 가리거나 늦추는지 확인 → 재방문 시 생략 조건 점검
-- [ ] **INP**: 검색 입력·필터 토글에서 긴 작업이 있는지 Performance 패널로 확인
+- [x] **번들 크기** — 바꾼 것 없음
+  - Lighthouse의 페이지별 스크립트 목록과 빌드 결과로 확인했다. 홈·검색 JS 437KB 중 안 쓰는 코드는 약 50KB이고, react-dom과 motion에만 있다
+  - 아이콘 패키지 2개는 모두 쓰는 아이콘만 번들에 들어간다
+  - 오버레이(필터 시트, 월 선택)를 `next/dynamic`으로 뺄 근거가 없어 그대로 둔다
+- [x] **지도**: 네이버 지도 스크립트는 `/map`과 상세 미니맵에서만 로드된다 (`naver-map-script.tsx`)
+- [x] **폰트**: 2,010KB 파일 하나를 `pretendard` 패키지의 글자 묶음별(unicode-range) 파일로 바꿨다. `font-display: swap`은 그대로다
+- [x] **홈 스플래시**: LCP를 늦추지 않는다(스플래시 있음 4.8초, 없음 4.8~4.9초). 새로고침하거나 다른 화면에 갔다 오면 다시 나오지 않는다
+- [x] **INP**: CPU 4배 감속에서 검색 입력 24ms, 장르 선택 40ms, 장르 필터 열기 104ms(최대)로 200ms 기준 안이다
 
 ### 고도화 방법
 
@@ -278,8 +278,14 @@
 
 | 작업 | 대상 페이지 | 지표 | Before | After |
 | --- | --- | --- | --- | --- |
-| 예) 주목 포스터 priority | `/` | LCP | | |
-| 예) QueryClient staleTime | `/` → `/detail` → 뒤로 | API 요청 수 | | |
+| 폰트를 글자 묶음별 파일로 분리 (#77) | `/` | LCP / 폰트 전송량 | 16.4s / 2,010KB | 8.5s / 400KB |
+| | `/search` | LCP / 폰트 전송량 | 13.1s / 2,010KB | 3.5s / 128KB |
+| | `/detail/3083` | LCP / 폰트 전송량 | 13.9s / 2,010KB | 5.1s / 227KB |
+| | `/map` | LCP / 폰트 전송량 | 13.1s / 2,010KB | 3.5s / 104KB |
+| | `/wishlist` | LCP / 폰트 전송량 | 14.5s / 2,010KB | 4.9s / 104KB |
+
+- Before는 12-20 기준 측정(5회 중앙값), After는 12-21에 같은 방법으로 잰 3회 중앙값이다.
+- #77 뒤 홈 FCP가 시뮬레이션에서는 0.8초 → 2.3초로 늦어 보인다. 로컬 서버가 빨라 폰트가 첫 화면보다 먼저 도착하면, Lighthouse가 폰트를 기다린 것으로 계산하기 때문이다. 네트워크를 실제로 느리게 해서(`--throttling-method=devtools`) 1회씩 재면 4.5초 → 3.6초로 빨라진다.
 
 ## Phase 3 완료 조건
 
