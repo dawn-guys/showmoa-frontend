@@ -3,3 +3,5 @@ pnpm-lock.yaml
 node_modules
 *.md
 .claude/
+# Lighthouse가 생성한 리포트는 그대로 둔다
+docs/lighthouse/*.html
