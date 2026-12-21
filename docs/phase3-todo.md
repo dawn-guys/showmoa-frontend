@@ -11,7 +11,7 @@
 | 실제 API 연동, API 클라이언트 | Phase 2에서 처리 (`phase2-todo.md`) |
 | 실제 인증·세션·OAuth | Phase 2에서 처리 |
 | `proxy.ts` 가드 | Phase 2에서 기본 가드 처리됨 → 3번은 보완 |
-| 서버 상태 튜닝 (캐시, 재시도, 프리패치) | **남음** — `QueryClient`가 기본값 그대로 |
+| 서버 상태 튜닝 (캐시, 재시도, 프리패치) | 캐시·재시도는 처리됨(#74), 프리패치는 **남음**(#75) |
 | 소셜 로그인 인앱 브라우저 감지 | **남음** |
 | 성능 최적화 | **남음** |
 | PWA | **남음** |
@@ -86,33 +86,34 @@
 
 ## 1. 서버 상태 튜닝 (TanStack Query) — #74, #75
 
-**현재 상태**: `providers.tsx`가 `new QueryClient()` 기본값이다. 기본 staleTime 0이라 화면을 오갈 때마다 다시 요청하고, 실패하면 4xx도 3번 재시도한다. 개별 지정은 `useAuth`(retry false), `useHolidayDates`(staleTime 24h, retry false)뿐이다.
+**현재 상태**: `src/shared/lib/query-client.ts`가 전역 기본값과 재시도 정책을, `src/shared/constants/stale-time.ts`가 데이터별 staleTime을, `src/shared/lib/query-keys.ts`가 쿼리 키를 갖는다(#74). 프리패치는 아직 없다(#75).
 
 ### 할 작업
 
-- [ ] `QueryClient` 전역 기본값 설정 (`providers.tsx`)
-  - `staleTime`: 기본 60초 정도로 두고 데이터별로 덮어쓰기
-  - `gcTime`: 기본 5분 유지
-  - `refetchOnWindowFocus`: 모바일 앱 전환 시 과도한 재요청 막기 위해 false 검토
-- [ ] 재시도 정책: `retry: (count, error) => isApiError(error) && error.status < 500 ? false : count < 1`
-  - 400·401·403·404·409는 재시도해도 결과가 같으니 즉시 실패
-  - 5xx·네트워크 오류만 1회
-- [ ] 데이터별 staleTime 표 작성 후 각 훅에 반영
+- [x] `QueryClient` 전역 기본값 설정 (`query-client.ts`)
+  - `staleTime` 60초, 데이터별로 덮어쓴다
+  - `gcTime`은 기본 5분을 유지한다. 화면을 떠난 뒤 5분이 지나면 staleTime이 남아 있어도 다시 받는다
+  - `refetchOnWindowFocus`는 끈다. 다른 앱에 갔다 올 때마다 6건을 다시 요청했다. 다른 탭에서 로그아웃할 수 있는 내 정보만 켜 두고, staleTime이 지났을 때만 요청한다
+- [x] 재시도 정책: 4xx는 바로 실패, 5xx·네트워크 오류만 1회 더 시도
+- [x] 데이터별 staleTime을 각 훅에 반영
 
-| 데이터 | 훅 | staleTime 제안 | 근거 |
+| 데이터 | 훅 | staleTime | 근거 |
 | --- | --- | --- | --- |
 | 지역 목록 | `useAreas` | `Infinity` | 거의 바뀌지 않음 |
-| 공휴일 | `useHolidayDates` | 24h (유지) | 임시공휴일 반영 |
-| 공연 상세 | `usePerformanceDetail` | 10분 | KOPIS 동기화 주기 기준, 백엔드와 확인 |
-| 공연 목록·검색·카테고리 | `useSearchPerformances` 등 | 5분 | |
-| 인기 순위 | `usePopularRanking` | 집계 주기 (백엔드 확인) | |
-| 지도 공연장 | `useTheatres` | 10분 | |
-| 찜 목록·캘린더 | `useWishlist`, `useCalendar` | 30초~1분 | 변경은 `useToggleWishlist`가 무효화 |
-| 내 정보 | `useAuth` | 5분 | 로그인·로그아웃 시 직접 갱신 |
+| 공휴일 | `useHolidayDates` | 24시간 | 임시공휴일 반영 |
+| 공연 상세, 극장별 공연 | `usePerformanceDetail`, `useTheatrePerformances` | 10분 | 백엔드가 하루 한 번(04:00) KOPIS와 동기화한다. `isWished`는 찜·로그인·로그아웃 때 무효화한다 |
+| 지도 공연장 | `useTheatres` | 10분 | 위와 같음 |
+| 공연 목록·검색·카테고리 | `useFeaturedPerformance`, `useCategoryPerformances`, `useSearchPerformances` | 5분 | 위와 같음 |
+| 내 정보 | `useAuth` | 5분 | 로그인·로그아웃·탈퇴와 다른 API의 401 때 다시 조회한다 |
+| 인기 순위 | `usePopularRanking` | 1분 (전역 기본값) | 백엔드에 집계 주기나 캐시가 없고 요청할 때마다 찜 개수를 센다. 찜하면 무효화한다 |
+| 찜 목록·캘린더 | `useWishlist`, `useLikedPerformances`, `useCalendar`, `useTodayPerformances` | 1분 (전역 기본값) | 변경은 `useToggleWishlist`가 무효화 |
 
-- [ ] 쿼리 키 팩토리 도입 (`src/shared/lib/query-keys.ts`)
-  - 예: `queryKeys.calendar.month("2026-12")`, `queryKeys.wishlist.list()`
-  - `useToggleWishlist`의 무효화 대상이 문자열로 흩어져 있어 오타 위험 → 팩토리로 한 곳에서 관리
+- [x] 쿼리 키 팩토리 도입 (`query-keys.ts`)
+  - 훅과 `useToggleWishlist`의 문자열 키를 모두 옮겼다. 극장별 공연 키를 지도 마커 키와 나눠, 키 모양을 검사하던 코드(`isTheatrePerformancesKey`)를 없앴다
+- [x] 캐시를 오래 두면서 생기는 문제 막기
+  - 홈의 "좋아요" 목록과 인기 순위는 들어올 때마다 새로 받는 것에 기대고 있었다. 찜하면 `useToggleWishlist`가 무효화한다
+  - 로그인·로그아웃·탈퇴 때 사용자별 캐시(찜·캘린더·상세의 하트 등)를 비운다(`resetUserScopedQueries`). 기존에도 다른 계정으로 로그인하면 홈에 이전 계정의 찜이 잠깐 보였다. **계정에 따라 응답이 달라지는 쿼리를 추가하면 이 목록에도 넣는다**
+  - 쓰는 도중 세션이 끝나면 다른 API가 401을 받을 때 내 정보를 다시 확인해 로그인 안내로 바꾼다
 
 ### 고도화 방법
 
@@ -126,9 +127,22 @@
 
 ### 확인 방법
 
-- [ ] 홈 → 상세 → 뒤로가기 시 홈 API가 다시 호출되지 않는지 (Network 탭 요청 수 전후 비교)
-- [ ] 404 상세 진입 시 요청이 1번만 가는지
-- [ ] 재측정: 홈·상세 Lighthouse, 요청 수 비교표 기록
+- [x] 홈 → 상세 → 뒤로가기 시 홈 API가 다시 호출되지 않는지
+- [x] 404 상세 진입 시 요청이 1번만 가는지
+- [x] 재측정: 홈·상세 Lighthouse, 요청 수 비교표 기록
+
+요청 수 (2026-12-21, 헤드리스 Chrome에서 `/api/backend/*` 요청을 셈). 비로그인 이동과 404는 실제 dev 서버로, 나머지는 응답을 흉내 내어 쟀다.
+
+| 동작 | #74 전 | #74 후 |
+| --- | --- | --- |
+| 비로그인: 홈 → 상세 | 2건 | 1건 |
+| 비로그인: 상세 → 뒤로(홈) | 4건 | 0건 |
+| 로그인: 홈 → 상세 → 뒤로 → 찜 → 달력 → 홈 | 19건 | 3건 |
+| 로그인: 상세에서 찜하고 홈으로 | 6건 | 3건 (인기 순위, 찜 목록, 캘린더) |
+| 검색 결과 → 상세 → 뒤로 | 1건 | 0건 |
+| 로그인: 다른 앱에 갔다 옴 | 6건 | 0건 |
+| 없는 공연(404) 상세 | 4건, 에러 화면까지 8.4초 | 1건, 1.0초 |
+| 서버 오류(500) 상세 | 4건, 에러 화면까지 8.3초 | 2건, 2.9초 |
 
 ---
 
@@ -290,17 +304,22 @@
 | | `/search` | FCP / LCP | 2.1s / 2.2s | 1.0s / 2.8s |
 | | `/wishlist` | FCP / LCP | 2.1s / 2.1s | 1.0s / 2.8~2.9s |
 | | `/setting` | FCP / LCP | 1.9s / 1.9s | 1.0s / 2.2~2.3s |
+| 캐시·재시도 정책 (#74) | 비로그인 홈 → 상세 → 뒤로 | API 요청 수 | 6건 | 1건 |
+| | 없는 공연 상세 | 요청 수 / 에러 화면까지 | 4건 / 8.4s | 1건 / 1.0s |
+| | `/` | LCP | 6.2s | 6.2s |
+| | `/detail/3083` | LCP | 4.9s | 5.0s |
 
 - #77의 Before는 12-20 기준 측정(5회 중앙값), After는 12-21에 같은 방법으로 잰 3회 중앙값이다. #76의 Before는 #77의 After다.
 - #76은 전송량만 줄었고 LCP 효과는 뚜렷하지 않다. 상세의 차이는 회차별 편차 안이고, 홈은 주목 공연이 무작위라 포스터 크기 차이가 섞여 있다. LCP 시간의 대부분은 JS 실행과 API 응답을 기다리는 시간이다.
 - #77 뒤 홈 FCP가 시뮬레이션에서는 0.8초 → 2.3초로 늦어 보인다. 로컬 서버가 빨라 폰트가 첫 화면보다 먼저 도착하면, Lighthouse가 폰트를 기다린 것으로 계산하기 때문이다. 네트워크를 실제로 느리게 해서(`--throttling-method=devtools`) 1회씩 재면 4.5초 → 3.6초로 빨라진다.
 - #85는 Chrome에서 네트워크(1.6Mbps, RTT 150ms)와 CPU(4배)를 실제로 느리게 하고 `main`과 2회씩 번갈아 쟀다. Lighthouse 시뮬레이션은 첫 화면 전에 받은 폰트를 모두 기다린 것으로 계산해 빈 화면이 줄어든 효과가 나오지 않는다. 시뮬레이션 LCP(3회 중앙값)는 `/` 7.4s, `/search` 3.8s, `/map` 3.3s, `/wishlist` 4.9s로 #85 전과 비슷하다.
 - #85 뒤 첫 화면은 약 1초 빨라졌지만 JS 실행은 0.5~0.7초 늦어졌다. HTML에 글자가 있어 폰트를 JS와 동시에 받기 때문이다. LCP가 늦어 보이는 것은 1.0초에 보인 로고보다 조금 큰 글자가 JS 실행 뒤에 나와 LCP가 그쪽으로 잡히기 때문이다.
+- #74는 화면을 오갈 때의 재요청을 줄이는 작업이라 첫 진입을 재는 Lighthouse 수치는 그대로다. `main`과 번갈아 재서 `/`는 3회, `/detail/3083`은 5회 중앙값을 적었고, 상세의 0.1초 차이는 회차별 편차(4.5~5.1초) 안이다. 요청 수 전체는 1번 섹션의 표에 있다.
 
 ## Phase 3 완료 조건
 
 - 0번 기준 측정과 최종 측정이 같은 조건으로 기록돼 있고, 전후 비교표가 채워져 있다.
-- QueryClient 정책과 staleTime 표가 코드에 반영됐다.
+- QueryClient 정책과 staleTime 표가 코드에 반영됐다. (#74 완료)
 - 성능 예산(예: 모바일 Perf 90, LCP 2.5초, CLS 0.1)을 주요 페이지가 만족하거나, 못 미치는 이유가 기록돼 있다.
 - 인앱 브라우저에서 소셜 로그인이 막히지 않는다(외부 브라우저 유도 포함).
 - 로그인 후 원래 화면으로 돌아오고, 오픈 리다이렉트가 막혀 있다.
