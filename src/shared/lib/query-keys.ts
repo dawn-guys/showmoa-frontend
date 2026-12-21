@@ -38,6 +38,13 @@ export const queryKeys = {
     /** 라우트 파라미터는 문자열, API 응답의 id는 숫자라 여기서 하나로 맞춘다. */
     byId: (id: string | number) => ["detail", String(id)] as const,
   },
+  /**
+   * 누른 카드가 상세 화면에 넘기는 제목·포스터. 서버에서 조회하지 않고, 계정과도
+   * 무관해 detail과 프리픽스를 나눈다.
+   */
+  performancePreview: {
+    byId: (id: string | number) => ["performance-preview", String(id)] as const,
+  },
   wishlist: {
     all: () => ["wishlist"] as const,
     list: () => ["wishlist", "list"] as const,

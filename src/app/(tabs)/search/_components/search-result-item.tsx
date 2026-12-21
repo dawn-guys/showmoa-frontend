@@ -1,6 +1,7 @@
 import Image from "next/image";
-import Link from "next/link";
 import type { PerformanceListResponse } from "@/app/(tabs)/_types";
+import { PerformanceLink } from "@/shared/components/performance-link";
+import { toPerformancePreview } from "@/shared/lib/performance-detail";
 
 interface SearchResultItemProps {
   performance: PerformanceListResponse;
@@ -15,8 +16,9 @@ export function SearchResultItem({ performance }: SearchResultItemProps) {
 
   return (
     <li>
-      <Link
-        href={`/detail/${id}`}
+      <PerformanceLink
+        performanceId={id}
+        preview={toPerformancePreview(performance)}
         className="flex items-center gap-5 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <span className="relative size-[50px] shrink-0 overflow-hidden rounded-lg bg-muted">
@@ -41,7 +43,7 @@ export function SearchResultItem({ performance }: SearchResultItemProps) {
             </span>
           )}
         </span>
-      </Link>
+      </PerformanceLink>
     </li>
   );
 }

@@ -1,6 +1,7 @@
 import Image from "next/image";
-import Link from "next/link";
 import type { PerformanceListResponse } from "@/app/(tabs)/_types";
+import { PerformanceLink } from "@/shared/components/performance-link";
+import { toPerformancePreview } from "@/shared/lib/performance-detail";
 import { getCategoryCaption } from "../_lib/performance-status";
 
 /**
@@ -13,8 +14,9 @@ export function CategoryCard({
   performance: PerformanceListResponse;
 }) {
   return (
-    <Link
-      href={`/detail/${performance.id}`}
+    <PerformanceLink
+      performanceId={performance.id}
+      preview={toPerformancePreview(performance)}
       className="flex flex-col gap-2 rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       <div className="relative aspect-square overflow-hidden rounded-xl bg-muted">
@@ -36,6 +38,6 @@ export function CategoryCard({
           {getCategoryCaption(performance)}
         </p>
       </div>
-    </Link>
+    </PerformanceLink>
   );
 }

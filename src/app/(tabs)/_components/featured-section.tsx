@@ -1,8 +1,9 @@
 "use client";
 
-import Link from "next/link";
+import { PerformanceLink } from "@/shared/components/performance-link";
 import { Badge } from "@/shared/components/ui/badge";
 import { Skeleton } from "@/shared/components/ui/skeleton";
+import { toPerformancePreview } from "@/shared/lib/performance-detail";
 import { useFeaturedPerformance } from "../_hooks/useFeaturedPerformance";
 import { FeaturedPoster } from "./featured-poster";
 
@@ -33,20 +34,21 @@ export function FeaturedSection() {
   // 하나도 없는 경우. 지어낸 문구를 노출하지 않고 섹션을 비운다.
   if (!data) return null;
 
-  const detailHref = `/detail/${data.id}`;
+  const preview = toPerformancePreview(data);
 
   return (
     <section aria-label="주목받는 공연" className="px-4">
       <div className="flex flex-col gap-[30px]">
         <div className="flex flex-col gap-2.5">
-          <Link
-            href={detailHref}
+          <PerformanceLink
+            performanceId={data.id}
+            preview={preview}
             className="w-fit rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <h2 className="line-clamp-2 text-body1 font-medium text-foreground">
               {data.name}
             </h2>
-          </Link>
+          </PerformanceLink>
           <p className="text-body3 font-light text-muted-foreground">
             {data.theatre.name}
           </p>
@@ -58,12 +60,13 @@ export function FeaturedSection() {
           )}
         </div>
 
-        <Link
-          href={detailHref}
+        <PerformanceLink
+          performanceId={data.id}
+          preview={preview}
           className="block rounded-[15px] outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <FeaturedPoster src={data.posterUrl} alt={`${data.name} 포스터`} />
-        </Link>
+        </PerformanceLink>
       </div>
     </section>
   );

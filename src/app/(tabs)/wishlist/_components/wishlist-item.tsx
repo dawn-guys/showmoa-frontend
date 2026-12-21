@@ -1,9 +1,9 @@
 "use client";
 
 import Image from "next/image";
-import Link from "next/link";
 import { cn } from "cn";
 import { HeartButton } from "@/shared/components/heart-button";
+import { PerformanceLink } from "@/shared/components/performance-link";
 import type { WishlistItemResponse, WishlistStatus } from "../_types";
 
 // 찜 목록의 상태 문구. Figma 표기를 그대로 사용한다("상영"·"상연" 혼용).
@@ -26,7 +26,8 @@ interface WishlistItemProps {
  * <ul> 안에서 사용한다.
  */
 export function WishlistItem({ performance, onRemove }: WishlistItemProps) {
-  const { performanceId, name, posterUrl, status } = performance;
+  const { performanceId, name, posterUrl, genre, status, startDate } =
+    performance;
   const isEnded = status === "ENDED";
 
   const poster = (
@@ -75,13 +76,14 @@ export function WishlistItem({ performance, onRemove }: WishlistItemProps) {
           {body}
         </div>
       ) : (
-        <Link
-          href={`/detail/${performanceId}`}
+        <PerformanceLink
+          performanceId={performanceId}
+          preview={{ name, posterUrl, genre, state: status, startDate }}
           className="flex min-w-0 flex-1 items-center gap-3 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           {poster}
           {body}
-        </Link>
+        </PerformanceLink>
       )}
       <HeartButton
         isLiked

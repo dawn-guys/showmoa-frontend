@@ -1,5 +1,5 @@
-import Link from "next/link";
 import { cn } from "cn";
+import { PerformanceLink } from "@/shared/components/performance-link";
 import type { AppNotification } from "../_types";
 
 interface NotificationItemProps {
@@ -16,8 +16,8 @@ export function NotificationItem({ notification }: NotificationItemProps) {
 
   return (
     <li>
-      <Link
-        href={`/detail/${performanceId}`}
+      <PerformanceLink
+        performanceId={performanceId}
         className="flex min-h-11 items-start gap-[13px] rounded-lg py-2.5 outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <span
@@ -37,7 +37,7 @@ export function NotificationItem({ notification }: NotificationItemProps) {
           <span className={cn(!read && "text-primary")}>{highlight}</span>{" "}
           <span className={cn(!read && "text-foreground")}>{body}</span>
         </span>
-      </Link>
+      </PerformanceLink>
     </li>
   );
 }

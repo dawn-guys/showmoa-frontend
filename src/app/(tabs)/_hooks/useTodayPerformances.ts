@@ -3,9 +3,8 @@ import { useQuery } from "@tanstack/react-query";
 import { format } from "date-fns";
 import type { WishlistCalendarResponse } from "@/app/(tabs)/calendar/_types";
 import { isShowDay, toDateKey } from "@/app/(tabs)/calendar/_lib/calendar";
+import { calendarMonthOptions } from "@/app/(tabs)/calendar/_lib/calendar-query";
 import { useHolidayDates } from "@/shared/hooks/useHolidayDates";
-import { apiFetch } from "@/shared/lib/api";
-import { queryKeys } from "@/shared/lib/query-keys";
 
 /**
  * 오늘 공연하는 찜한 공연 목록을 조회한다. 공연 기간에 오늘이 들어 있어도
@@ -24,7 +23,7 @@ export function useTodayPerformances() {
   const month = format(now, "yyyy-MM");
   // useQuery 안에서 만들면 린트가 아래 useCallback의 의존성이 나중에 바뀔 수
   // 있다고 보고 오류를 낸다(react-hooks/preserve-manual-memoization).
-  const queryKey = queryKeys.calendar.month(month);
+  const calendarOptions = calendarMonthOptions(month);
   const today = toDateKey(now);
 
   // 오늘이 공휴일인지 알아야 하므로 올해 공휴일을 함께 받는다(캘린더와 캐시 공유).
@@ -40,12 +39,7 @@ export function useTodayPerformances() {
   );
 
   const query = useQuery({
-    queryKey,
-    queryFn: ({ signal }) =>
-      apiFetch<WishlistCalendarResponse[]>("/api/wishlists/calendar", {
-        searchParams: { month },
-        signal,
-      }),
+    ...calendarOptions,
     select: pickToday,
   });
 

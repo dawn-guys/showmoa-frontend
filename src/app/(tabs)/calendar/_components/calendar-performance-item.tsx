@@ -1,8 +1,8 @@
 "use client";
 
 import Image from "next/image";
-import Link from "next/link";
 import { HeartButton } from "@/shared/components/heart-button";
+import { PerformanceLink } from "@/shared/components/performance-link";
 import type { WishlistCalendarResponse } from "../_types";
 import { formatDayPeriod } from "../_lib/calendar";
 
@@ -28,8 +28,9 @@ export function CalendarPerformanceItem({
 
   return (
     <li className="flex items-center gap-3">
-      <Link
-        href={`/detail/${performanceId}`}
+      <PerformanceLink
+        performanceId={performanceId}
+        preview={{ name, posterUrl, theatreName }}
         className="flex min-w-0 flex-1 items-center gap-3 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <span className="relative size-[74px] shrink-0 overflow-hidden rounded-[10px] bg-muted">
@@ -54,7 +55,7 @@ export function CalendarPerformanceItem({
             {formatDayPeriod(startDate, endDate)}
           </span>
         </span>
-      </Link>
+      </PerformanceLink>
       <HeartButton
         isLiked={performance.isWished}
         onToggle={onRemove}

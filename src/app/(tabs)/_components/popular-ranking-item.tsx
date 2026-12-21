@@ -1,5 +1,6 @@
 import Image from "next/image";
-import Link from "next/link";
+import { PerformanceLink } from "@/shared/components/performance-link";
+import { toPerformancePreview } from "@/shared/lib/performance-detail";
 import type { PerformanceListResponse } from "../_types";
 
 interface PopularRankingItemProps {
@@ -18,8 +19,9 @@ export function PopularRankingItem({
 }: PopularRankingItemProps) {
   return (
     <li>
-      <Link
-        href={`/detail/${performance.id}`}
+      <PerformanceLink
+        performanceId={performance.id}
+        preview={toPerformancePreview(performance)}
         aria-label={`${rank}위 ${performance.name}`}
         className="flex items-center gap-4 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
@@ -41,7 +43,7 @@ export function PopularRankingItem({
             className="object-cover"
           />
         </span>
-      </Link>
+      </PerformanceLink>
     </li>
   );
 }

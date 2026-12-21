@@ -1,5 +1,5 @@
 import Image from "next/image";
-import Link from "next/link";
+import { PerformanceLink } from "@/shared/components/performance-link";
 import { Badge } from "@/shared/components/ui/badge";
 
 interface PerformanceCardProps {
@@ -29,8 +29,9 @@ export function PerformanceCard({
 }: PerformanceCardProps) {
   return (
     <article>
-      <Link
-        href={`/detail/${id}`}
+      <PerformanceLink
+        performanceId={id}
+        preview={posterUrl ? { name: title, posterUrl, genre } : undefined}
         className="flex flex-col gap-2.5 rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <div className="relative aspect-square overflow-hidden rounded-xl bg-muted">
@@ -57,7 +58,7 @@ export function PerformanceCard({
             {genre}
           </Badge>
         )}
-      </Link>
+      </PerformanceLink>
     </article>
   );
 }

@@ -2,13 +2,13 @@
 
 import { useEffect, useState } from "react";
 import { notFound, useRouter } from "next/navigation";
-import { ShareLinearIcon } from "@solar-icons/react";
 import { useAuth } from "@/shared/hooks/useAuth";
 import { useOverlayFlag } from "@/shared/hooks/useOverlayFlag";
 import { AnimatedToast, type ToastVariant } from "@/shared/components/toast";
 import { ConfirmModal } from "@/shared/components/confirm-modal";
 import { HeartBurst, useHeartBurst } from "@/shared/components/heart-burst";
 import { usePerformanceDetail } from "@/app/(tabs)/detail/[id]/_hooks/usePerformanceDetail";
+import { usePerformancePreview } from "@/app/(tabs)/detail/[id]/_hooks/usePerformancePreview";
 import { useBlockedDetailFields } from "@/app/(tabs)/detail/[id]/_hooks/useBlockedDetailFields";
 import {
   useToggleWishlist,
@@ -16,15 +16,20 @@ import {
 } from "@/shared/hooks/useToggleWishlist";
 import {
   formatPerformancePeriod,
-  formatPerformanceStateCaption,
   isTicketingHidden,
 } from "@/app/(tabs)/detail/[id]/_lib/detail-format";
+import { toPerformancePreview } from "@/shared/lib/performance-detail";
+import { DetailHeading } from "@/app/(tabs)/detail/[id]/_components/detail-heading";
 import { PosterViewer } from "@/app/(tabs)/detail/[id]/_components/poster-viewer";
 import { PerformanceInfoSection } from "@/app/(tabs)/detail/[id]/_components/performance-info-section";
 import { CastSection } from "@/app/(tabs)/detail/[id]/_components/cast-section";
 import { VenueSection } from "@/app/(tabs)/detail/[id]/_components/venue-section";
 import { DetailCta } from "@/app/(tabs)/detail/[id]/_components/detail-cta";
-import { DetailSkeleton } from "@/app/(tabs)/detail/[id]/_components/detail-skeleton";
+import {
+  DetailCtaSkeleton,
+  DetailInfoSkeleton,
+  DetailSkeleton,
+} from "@/app/(tabs)/detail/[id]/_components/detail-skeleton";
 
 interface DetailScreenProps {
   id: string;
@@ -54,11 +59,15 @@ function SectionDivider() {
 /**
  * 디테일 페이지 오케스트레이터. 상세 데이터 로드·좋아요·공유/주소 복사 토스트·
  * 비로그인 좋아요 시 로그인 유도 모달을 연결한다.
+ *
+ * 카드를 눌러 들어오면 상세 응답 전에 제목·포스터를 먼저 보여준다. 응답이 와도
+ * 두 요소의 자리를 그대로 둬 포스터가 다시 그려지며 깜빡이지 않게 한다.
  */
 export function DetailScreen({ id }: DetailScreenProps) {
   const router = useRouter();
   const { isLoggedIn, isLoading: authLoading } = useAuth();
-  const { data: detail, isLoading, isError } = usePerformanceDetail(id);
+  const { data: detail, isLoadingError } = usePerformanceDetail(id);
+  const preview = usePerformancePreview(id);
   // 계약에 없는 필드(지번 주소·건물명)는 목업으로 채운다.
   const blocked = useBlockedDetailFields();
   const { add, remove, isPending: isToggling } = useToggleWishlist();
@@ -76,11 +85,12 @@ export function DetailScreen({ id }: DetailScreenProps) {
     return () => clearTimeout(timer);
   }, [toast]);
 
-  // 상세 조회 실패(없는 공연 등)는 에러 페이지로 넘긴다.
-  if (isError) notFound();
-  if (isLoading || !detail) return <DetailSkeleton />;
+  // 상세 조회 실패(없는 공연 등)는 에러 페이지로 넘긴다. 이미 보여준 상세를 다시
+  // 받다가 실패한 것은 넘기지 않는다.
+  if (isLoadingError) notFound();
 
-  const isWished = detail.isWished;
+  const summary = detail ? toPerformancePreview(detail) : preview;
+  if (!summary) return <DetailSkeleton />;
 
   const handleShare = async () => {
     const ok = await copyToClipboard(window.location.href);
@@ -101,6 +111,7 @@ export function DetailScreen({ id }: DetailScreenProps) {
   };
 
   const handleToggleLike = () => {
+    if (!detail) return;
     // 세션 확인 중에는 동작하지 않는다.
     if (authLoading) return;
     // 비로그인 사용자는 API 호출 없이 로그인 유도 모달로 분기한다.
@@ -108,7 +119,7 @@ export function DetailScreen({ id }: DetailScreenProps) {
       setLoginOpen(true);
       return;
     }
-    const wasWished = isWished;
+    const wasWished = detail.isWished;
     // 이미 찜했으면 취소, 아니면 추가. 공통 훅이 두 요청과 무효화를 함께 맡는다.
     const mutateWishlist = wasWished ? remove : add;
     mutateWishlist(detail.id, {
@@ -123,79 +134,64 @@ export function DetailScreen({ id }: DetailScreenProps) {
 
   return (
     <>
-      <main className="flex flex-col gap-7 px-[15px] pt-2 pb-[calc(3.5rem+18px+env(safe-area-inset-bottom)+1.5rem)]">
-        {/* 제목·공유·공연장·태그 */}
-        <div className="">
-          <div className="flex items-center justify-between">
-            <h1 className="text-body1 font-medium break-keep text-foreground">
-              {detail.name}
-            </h1>
-            {/* 아이콘은 20px지만 히트 영역은 44px(터치 최소치). -m으로 제목 줄과 정렬을 맞춘다. */}
-            <button
-              type="button"
-              onClick={handleShare}
-              aria-label="공유 링크 복사"
-              className="-mr-2.5 flex size-11 shrink-0 items-center justify-center rounded-sm text-foreground outline-none hover:cursor-pointer focus-visible:ring-2 focus-visible:ring-ring active:opacity-60"
-            >
-              <ShareLinearIcon size={20} aria-hidden color="#888888" />
-            </button>
-          </div>
-          <p className="mb-3 text-body3 text-muted-foreground">
-            {detail.theatre.name}
-          </p>
-          <ul className="flex flex-wrap gap-2.5">
-            {/* 태그 배경 #313131은 대응 토큰이 없어 임시 하드코딩. */}
-            <li className="rounded-[20px] bg-[#313131] px-2 py-0.5 text-body3 font-medium text-foreground">
-              {detail.genre}
-            </li>
-            <li className="rounded-[20px] bg-[#313131] px-2 py-0.5 text-body3 font-medium text-foreground">
-              {formatPerformanceStateCaption(detail.state, detail.startDate)}
-            </li>
-          </ul>
-        </div>
+      <main
+        aria-busy={!detail}
+        className="flex flex-col gap-7 px-[15px] pt-2 pb-[calc(3.5rem+18px+env(safe-area-inset-bottom)+1.5rem)]"
+      >
+        <DetailHeading performance={summary} onShare={handleShare} />
 
         <PosterViewer
-          posterUrl={detail.posterUrl}
-          title={detail.name}
-          detailImageUrls={detail.introImageUrls}
+          posterUrl={summary.posterUrl}
+          title={summary.name}
+          detailImageUrls={detail?.introImageUrls}
         />
 
-        <PerformanceInfoSection
-          periodText={formatPerformancePeriod(
-            detail.startDate,
-            detail.endDate,
-            detail.openRun,
-          )}
-          openRun={detail.openRun}
-          showTimeGuidance={detail.showTimeGuidance}
-          ageLimit={detail.ageLimit}
-          ticketingSites={detail.ticketingSites}
-          hideTicketing={isTicketingHidden(detail.openRun, detail.endDate)}
-        />
-
-        {/* 출연진이 없으면(빈 배열) 섹션과 구분 바를 함께 숨겨 바가 겹치지 않게 한다. */}
-        {detail.cast.length > 0 && (
+        {detail ? (
           <>
+            <PerformanceInfoSection
+              periodText={formatPerformancePeriod(
+                detail.startDate,
+                detail.endDate,
+                detail.openRun,
+              )}
+              openRun={detail.openRun}
+              showTimeGuidance={detail.showTimeGuidance}
+              ageLimit={detail.ageLimit}
+              ticketingSites={detail.ticketingSites}
+              hideTicketing={isTicketingHidden(detail.openRun, detail.endDate)}
+            />
+
+            {/* 출연진이 없으면(빈 배열) 섹션과 구분 바를 함께 숨겨 바가 겹치지 않게 한다. */}
+            {detail.cast.length > 0 && (
+              <>
+                <SectionDivider />
+                <CastSection cast={detail.cast} />
+              </>
+            )}
+
             <SectionDivider />
-            <CastSection cast={detail.cast} />
+
+            <VenueSection
+              theatre={detail.theatre}
+              jibunAddress={blocked.jibunAddress}
+              buildingName={blocked.buildingName}
+              onCopyAddress={handleCopyAddress}
+            />
           </>
+        ) : (
+          <DetailInfoSkeleton />
         )}
-
-        <SectionDivider />
-
-        <VenueSection
-          theatre={detail.theatre}
-          jibunAddress={blocked.jibunAddress}
-          buildingName={blocked.buildingName}
-          onCopyAddress={handleCopyAddress}
-        />
       </main>
 
-      <DetailCta
-        isLiked={isWished}
-        isPending={isToggling}
-        onToggleLike={handleToggleLike}
-      />
+      {detail ? (
+        <DetailCta
+          isLiked={detail.isWished}
+          isPending={isToggling}
+          onToggleLike={handleToggleLike}
+        />
+      ) : (
+        <DetailCtaSkeleton />
+      )}
 
       {/* 좋아요 "추가" 성공 시 화면 중앙에서 떠오르며 사라지는 하트 */}
       <HeartBurst triggerKey={triggerKey} />

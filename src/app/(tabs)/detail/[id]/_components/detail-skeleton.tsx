@@ -31,19 +31,34 @@ export function DetailSkeleton() {
           <Skeleton className="h-11 w-full rounded-md" aria-hidden />
         </div>
 
-        {/* 공연 정보 */}
-        <div className="flex flex-col gap-4">
-          <Skeleton className="h-6 w-20" aria-hidden />
-          <Skeleton className="h-4 w-3/5" aria-hidden />
-          <Skeleton className="h-4 w-3/5" aria-hidden />
-        </div>
+        <DetailInfoSkeleton />
       </main>
 
-      {/* 하단 CTA 자리(비활성 플레이스홀더). 라이브 CTA와 동일한 여백으로 맞춰 로드 시 위치가 흔들리지 않게 한다. */}
-      <div className="fixed inset-x-0 bottom-0 z-30 mx-auto flex max-w-app gap-3 bg-[#121212] px-[15px] pb-[calc(18px+env(safe-area-inset-bottom))]">
-        <Skeleton className="size-14 rounded-md" aria-hidden />
-        <Skeleton className="h-14 flex-1 rounded-md" aria-hidden />
-      </div>
+      <DetailCtaSkeleton />
     </>
+  );
+}
+
+/** 공연 정보 자리. 제목·포스터를 먼저 보여주는 동안에도 쓴다. */
+export function DetailInfoSkeleton() {
+  return (
+    <div className="flex flex-col gap-4">
+      <Skeleton className="h-6 w-20" aria-hidden />
+      <Skeleton className="h-4 w-3/5" aria-hidden />
+      <Skeleton className="h-4 w-3/5" aria-hidden />
+    </div>
+  );
+}
+
+/**
+ * 하단 CTA 자리(비활성 플레이스홀더). 라이브 CTA와 동일한 여백으로 맞춰 로드 시
+ * 위치가 흔들리지 않게 한다.
+ */
+export function DetailCtaSkeleton() {
+  return (
+    <div className="fixed inset-x-0 bottom-0 z-30 mx-auto flex max-w-app gap-3 bg-[#121212] px-[15px] pb-[calc(18px+env(safe-area-inset-bottom))]">
+      <Skeleton className="size-14 rounded-md" aria-hidden />
+      <Skeleton className="h-14 flex-1 rounded-md" aria-hidden />
+    </div>
   );
 }

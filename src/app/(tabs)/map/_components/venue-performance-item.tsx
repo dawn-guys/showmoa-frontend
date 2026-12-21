@@ -1,9 +1,10 @@
 "use client";
 
 import Image from "next/image";
-import Link from "next/link";
 import { format, parseISO } from "date-fns";
 import { HeartButton } from "@/shared/components/heart-button";
+import { PerformanceLink } from "@/shared/components/performance-link";
+import { toPerformancePreview } from "@/shared/lib/performance-detail";
 import type { PerformanceResponse } from "@/app/(tabs)/_types";
 
 interface VenuePerformanceItemProps {
@@ -33,8 +34,9 @@ export function VenuePerformanceItem({
 
   return (
     <li className="flex items-center gap-3">
-      <Link
-        href={`/detail/${id}`}
+      <PerformanceLink
+        performanceId={id}
+        preview={toPerformancePreview(performance)}
         className="flex min-w-0 flex-1 items-center gap-3 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <span className="relative size-16 shrink-0 overflow-hidden rounded-lg bg-muted">
@@ -56,7 +58,7 @@ export function VenuePerformanceItem({
             {formatPeriod(startDate, endDate)}
           </span>
         </span>
-      </Link>
+      </PerformanceLink>
       <HeartButton
         isLiked={isLiked}
         onToggle={onToggleLike}

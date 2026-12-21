@@ -25,6 +25,7 @@ import {
   toMonthParam,
 } from "../_lib/calendar";
 import { useCalendar } from "../_hooks/useCalendar";
+import { usePrefetchAdjacentMonths } from "../_hooks/usePrefetchAdjacentMonths";
 import { CalendarTitleBar } from "./calendar-title-bar";
 import { WeekdayHeader } from "./weekday-header";
 import { MonthGrid } from "./month-grid";
@@ -87,6 +88,7 @@ function CalendarLoggedIn() {
     viewMode === "week" ? selectedWeekDate : new Date(year, month, 1),
   );
   const { data, isLoading, isError } = useCalendar(monthParam);
+  usePrefetchAdjacentMonths(monthParam, data !== undefined);
 
   // 화면에 보이는 날짜의 연도를 모두 넘겨 공휴일을 받는다. 월간 그리드는 앞뒤
   // 달 날짜가 섞여 12월 화면에 다음 해 1월이 보일 수 있다. URL로 열린 날짜
