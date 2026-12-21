@@ -2,14 +2,18 @@
 
 import { useState } from "react";
 import Image from "next/image";
+import { Skeleton } from "@/shared/components/ui/skeleton";
 import { FeaturedPoster } from "@/app/(tabs)/_components/featured-poster";
 
 interface PosterViewerProps {
   posterUrl: string;
   /** 포스터 대체 텍스트용 공연 제목 */
   title: string;
-  /** 상세 정보 이미지 목록. 비어 있으면 "상세 보기" 버튼을 노출하지 않는다. */
-  detailImageUrls: string[];
+  /**
+   * 상세 정보 이미지 목록. 비어 있으면 "상세 보기" 버튼을 노출하지 않고, 상세
+   * 응답 전(undefined)이면 버튼 자리에 스켈레톤을 둔다.
+   */
+  detailImageUrls: string[] | undefined;
 }
 
 /**
@@ -22,14 +26,17 @@ export function PosterViewer({
   detailImageUrls,
 }: PosterViewerProps) {
   const [expanded, setExpanded] = useState(false);
-  const hasDetailImages = detailImageUrls.length > 0;
   const panelId = "detail-images";
 
   return (
     <div className="flex flex-col gap-3.5">
       <FeaturedPoster src={posterUrl} alt={`${title} 포스터`} />
 
-      {hasDetailImages && (
+      {!detailImageUrls && (
+        <Skeleton className="h-11 w-full rounded-md" aria-hidden />
+      )}
+
+      {detailImageUrls && detailImageUrls.length > 0 && (
         <>
           {expanded && (
             <div id={panelId} className="flex flex-col gap-2.5">

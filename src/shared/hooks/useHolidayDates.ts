@@ -1,4 +1,8 @@
-import { useQueries, type UseQueryResult } from "@tanstack/react-query";
+import {
+  queryOptions,
+  useQueries,
+  type UseQueryResult,
+} from "@tanstack/react-query";
 import { STALE_TIME } from "@/shared/constants/stale-time";
 import { apiFetch } from "@/shared/lib/api";
 import { isApiError } from "@/shared/lib/api-error";
@@ -31,6 +35,16 @@ async function fetchHolidays(
   }
 }
 
+/** 한 해 공휴일 쿼리. 캘린더의 앞뒤 달 프리패치와 함께 쓴다. */
+export function holidaysOptions(year: number) {
+  return queryOptions({
+    queryKey: queryKeys.holidays.year(year),
+    queryFn: ({ signal }) => fetchHolidays(year, signal),
+    staleTime: STALE_TIME.holidays,
+    retry: false,
+  });
+}
+
 /**
  * 연도별 결과를 날짜 Set 하나로 합친다. 실패한 연도는 비어 있는 것으로 본다.
  * 모듈 스코프 함수라 참조가 고정되어 결과가 같으면 다시 계산되지 않는다.
@@ -58,12 +72,7 @@ export function useHolidayDates(years: number[]) {
   );
 
   return useQueries({
-    queries: uniqueYears.map((year) => ({
-      queryKey: queryKeys.holidays.year(year),
-      queryFn: ({ signal }) => fetchHolidays(year, signal),
-      staleTime: STALE_TIME.holidays,
-      retry: false,
-    })),
+    queries: uniqueYears.map(holidaysOptions),
     combine: combineHolidays,
   });
 }
