@@ -13,7 +13,6 @@
 | `src/app/notification/_hooks/useNotifications.ts` | queryFn이 목업 목록 반환 | 위와 같음 |
 | `src/shared/mocks/detail.ts` + `detail/[id]/_hooks/useBlockedDetailFields.ts` | 지번 주소·건물명 | 계약(PerformanceResponse/TheatreInfo)에 없음, 오너 결정 대기 |
 | `detail/[id]/_components/venue-section.tsx` | 위 두 값을 props로 받음 | 위와 같음 |
-| `next.config.ts` | `picsum.photos` remotePattern | src에서 더 이상 쓰지 않음, 정리만 하면 됨 |
 
 ---
 
@@ -25,9 +24,9 @@
 - [x] 동시 refresh 합치기 (`backend.server.ts` inFlightRefresh)
 - [x] 토큰 httpOnly 쿠키 보관 (accessToken, refreshToken `sm_rt`)
 - [x] `proxy.ts` 로그인 가드 — `/login`, `/notification`, `/password/update`, `/setting/withdraw`
-- [ ] `next.config.ts`의 `picsum.photos` MOCK 호스트 제거 — #73
-- [ ] `example.com`(백엔드 시드 [테스트] 포스터) 호스트 — 운영 데이터 정리 후 제거 여부 결정 — #73
-- [ ] `src/app/test/page.tsx` 테스트 페이지 — 배포 전 제거 또는 비공개 처리 — #73
+- [x] `next.config.ts`의 `picsum.photos` MOCK 호스트 제거 — #73
+- [x] `example.com`(백엔드 시드 [테스트] 포스터) 호스트 제거 — #73. 2026-12-22 dev 서버의 공연 12,189건 포스터가 모두 `www.kopis.or.kr`이고 `[테스트]` 공연은 없다
+- [x] `src/app/test/page.tsx` 테스트 페이지 제거 — #73
 
 ## 2. 인증
 
@@ -48,7 +47,7 @@
 - [x] 공통 `EmailVerification` 컴포넌트·`useEmailVerification` 훅이 purpose를 받음
 - [x] `/signup` → `SIGNUP`, `emailExists` true면 토스트 "이미 가입된 이메일이에요. 로그인해 주세요", 인증번호 단계로 안 넘어감
 - [x] `/password/find`, `/password/update` → `PASSWORD_RESET`
-- [ ] dev 서버 api-docs에 `purpose`·`emailExists`·`sent` 반영 확인 후 `EmailSendResponse`의 선택(`?`) 필드를 필수로 정리 — #73
+- [x] `EmailSendResponse`의 `emailExists`·`sent`를 필수로 변경 — #73. api-docs는 인증이 필요해져(401) 백엔드 코드와 dev 서버의 실제 응답으로 확인했다
 - [ ] 직접 테스트: 네트워크 탭에서 각 화면의 purpose 값 확인
 - [ ] 직접 테스트: 가입 안 된 이메일로 비밀번호 찾기 시 토스트 동작
 - [ ] 직접 테스트: 로그인 상태 비밀번호 변경이 `PASSWORD_RESET`으로 통과되는지

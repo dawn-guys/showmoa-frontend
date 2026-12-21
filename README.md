@@ -53,6 +53,7 @@ pnpm dev
 | 환경 변수                         | 설명                                |
 | --------------------------------- | ----------------------------------- |
 | `NEXT_PUBLIC_NAVER_MAP_CLIENT_ID` | 네이버 지도 클라이언트 ID           |
+| `NEXT_PUBLIC_NAVER_MAP_STYLE_ID`  | 네이버 지도 커스텀 스타일 ID (비우면 기본 스타일) |
 | `NAVER_API_HUB_CLIENT_ID`         | 네이버 API HUB 클라이언트 ID (랜드마크 API) |
 | `NAVER_API_HUB_CLIENT_SECRET`     | 네이버 API HUB 클라이언트 시크릿 (랜드마크 API) |
 | `BACKEND_API_URL`                 | 백엔드 주소 (비우면 개발 서버 사용) |

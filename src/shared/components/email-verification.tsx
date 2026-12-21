@@ -156,8 +156,7 @@ export function EmailVerification({
       emailExists,
       sent,
     } = await sendCode({ email, purpose });
-    // 이전 백엔드는 sent를 주지 않으므로 false일 때만 거른다.
-    if (sent === false) {
+    if (!sent) {
       setToast(
         purpose === "SIGNUP" && emailExists
           ? EMAIL_DUPLICATE_ERROR

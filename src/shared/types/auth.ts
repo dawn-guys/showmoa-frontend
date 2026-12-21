@@ -63,12 +63,11 @@ export interface EmailSendRequest {
  * POST /api/email/send 응답. 인증 번호의 유효 시간(초)으로 타이머를 구동한다.
  * 백엔드는 용도와 가입 여부가 맞지 않으면(회원가입인데 이미 가입, 비밀번호
  * 찾기·탈퇴인데 미가입) 메일을 보내지 않고 sent false로 200을 준다.
- * emailExists·sent는 dev 서버 api-docs에 아직 없어 선택 필드로 둔다.
  */
 export interface EmailSendResponse {
   expirationSeconds: number;
-  emailExists?: boolean;
-  sent?: boolean;
+  emailExists: boolean;
+  sent: boolean;
 }
 
 /** POST /api/email/verify 요청 바디 */
