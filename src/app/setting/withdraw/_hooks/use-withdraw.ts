@@ -2,6 +2,7 @@
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiFetch } from "@/shared/lib/api";
+import { hasErrorType } from "@/shared/lib/api-error";
 import { resetUserScopedQueries } from "@/shared/lib/query-client";
 import { queryKeys } from "@/shared/lib/query-keys";
 
@@ -17,6 +18,10 @@ import { queryKeys } from "@/shared/lib/query-keys";
  * 성공하면 계정이 사라지므로 로그아웃과 동일하게 현재 사용자와 사용자별
  * 캐시를 비운다.
  * 남은 httpOnly 쿠키 정리는 화면이 로그아웃 라우트로 처리한다.
+ *
+ * 비밀번호를 5번 틀리면 429 withdrawal-locked가 오고 백엔드가 이 계정의 세션을
+ * 끊는다. 401이 아니라 전역 처리(query-client.ts)에 걸리지 않으므로 여기서 내
+ * 정보를 다시 확인한다.
  */
 export function useWithdraw() {
   const queryClient = useQueryClient();
@@ -30,7 +35,15 @@ export function useWithdraw() {
       resetUserScopedQueries(queryClient);
       await queryClient.invalidateQueries({ queryKey: queryKeys.auth.me() });
     },
+    onError: (error) => {
+      if (!hasErrorType(error, "withdrawal-locked")) return;
+      void queryClient.invalidateQueries({ queryKey: queryKeys.auth.me() });
+    },
   });
 
-  return { withdraw: withdraw.mutateAsync, isWithdrawing: withdraw.isPending };
+  return {
+    withdraw: withdraw.mutateAsync,
+    isWithdrawing: withdraw.isPending,
+    isWithdrawn: withdraw.isSuccess,
+  };
 }
