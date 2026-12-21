@@ -97,38 +97,70 @@ export async function requestBackend<T>(
 }
 
 /**
- * 동시 refresh 합치기.
+ * 같은 리프레시 토큰의 갱신 합치기.
  *
  * 화면 하나에서 쿼리 여러 개가 동시에 401을 받으면 refresh도 동시에 여러 번
- * 나간다. 백엔드가 리프레시 토큰을 회전시키는 경우 서로를 무효화해 로그아웃되므로,
- * 같은 토큰에 대한 요청은 진행 중인 하나로 합친다.
+ * 나간다. 백엔드는 갱신할 때마다 리프레시 토큰을 새로 바꾸고 이전 것은 401로
+ * 거절하므로, 따로 갱신하면 늦은 쪽이 실패해 새 쿠키까지 지우고 로그아웃된다.
+ *
+ * 진행 중일 때만 합치면 부족하다. 브라우저가 새 쿠키를 받기 전에 보낸 요청은
+ * 갱신이 끝난 뒤에 옛 토큰으로 도착한다. 그래서 성공한 결과를 잠깐 남겨 두고
+ * 같은 토큰에는 그 결과를 돌려준다.
+ *
+ * 서버 인스턴스 하나 안에서만 유효하다. 요청이 여러 인스턴스로 나뉘는 경우는
+ * 백엔드가 직전 토큰을 잠깐 허용해야 막을 수 있다.
  */
-const inFlightRefresh = new Map<string, Promise<TokenResponse | null>>();
+const REFRESH_REUSE_MS = 30_000;
+
+interface RefreshEntry {
+  request: Promise<TokenResponse | null>;
+  /** 이 시각이 지나면 버린다. 진행 중에는 버리지 않는다. */
+  expiresAt: number;
+}
+
+const refreshes = new Map<string, RefreshEntry>();
+
+/** 재사용 기간이 지난 결과를 버린다. 서버리스에서는 타이머가 멈출 수 있어 호출 때 치운다. */
+function dropExpiredRefreshes() {
+  const now = Date.now();
+  for (const [token, entry] of refreshes) {
+    if (entry.expiresAt <= now) refreshes.delete(token);
+  }
+}
 
 /** 토큰을 갱신한다. 실패하면 null(재로그인 필요). 쿠키 쓰기는 호출한 쪽이 한다. */
 export function refreshTokens(
   refreshToken: string,
 ): Promise<TokenResponse | null> {
-  const pending = inFlightRefresh.get(refreshToken);
-  if (pending) return pending;
+  dropExpiredRefreshes();
+
+  const known = refreshes.get(refreshToken);
+  if (known) return known.request;
 
   const body: RefreshTokenRequest = { refreshToken };
   const request = requestBackend<TokenResponse>("/api/auth/refresh", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
-  })
-    .catch((error: unknown) => {
-      // 만료·무효 토큰은 정상 흐름(재로그인)이므로 null로 바꾼다.
-      // 그 밖의 실패(네트워크·5xx)는 그대로 올려 프록시가 원 상태를 유지하게 한다.
-      if (error instanceof ApiError && error.status === 401) return null;
-      throw error;
-    })
-    .finally(() => {
-      inFlightRefresh.delete(refreshToken);
-    });
+  }).catch((error: unknown) => {
+    // 만료·무효 토큰은 정상 흐름(재로그인)이므로 null로 바꾼다.
+    // 그 밖의 실패(네트워크·5xx)는 그대로 올려 프록시가 원 상태를 유지하게 한다.
+    if (error instanceof ApiError && error.status === 401) return null;
+    throw error;
+  });
 
-  inFlightRefresh.set(refreshToken, request);
+  const entry: RefreshEntry = { request, expiresAt: Infinity };
+  refreshes.set(refreshToken, entry);
+
+  // 성공한 결과만 남긴다. 실패는 바로 버려 다음 요청이 다시 시도하게 한다.
+  request.then(
+    (tokens) => {
+      if (tokens) entry.expiresAt = Date.now() + REFRESH_REUSE_MS;
+      else refreshes.delete(refreshToken);
+    },
+    () => refreshes.delete(refreshToken),
+  );
+
   return request;
 }
 
