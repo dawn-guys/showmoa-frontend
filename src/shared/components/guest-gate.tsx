@@ -1,4 +1,8 @@
+"use client";
+
 import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { loginPath } from "@/shared/lib/login-next";
 
 interface GuestGateProps {
   /**
@@ -12,14 +16,16 @@ interface GuestGateProps {
  * 로그인이 필요한 화면의 비로그인 유도 UI. 로그인이 필요한 서비스임을
  * 안내하고 로그인 페이지로 유도하며, 아직 회원이 아닌 사용자를 위해
  * 회원가입 링크도 함께 제공한다. 찜·캘린더 등 로그인 전용 화면에서 공통으로
- * 사용한다.
+ * 사용한다. 로그인하면 이 화면으로 돌아온다.
  */
 export function GuestGate({ srHeading }: GuestGateProps) {
+  const pathname = usePathname();
+
   return (
     <div className="flex flex-col items-center gap-6 text-center">
       <h1 className="sr-only">{srHeading}</h1>
       <Link
-        href="/login"
+        href={loginPath(pathname)}
         className="rounded bg-primary px-3 py-2.5 text-body1 font-semibold text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring active:opacity-90"
       >
         로그인 하러 가기

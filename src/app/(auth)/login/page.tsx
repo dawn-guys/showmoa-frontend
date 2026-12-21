@@ -19,6 +19,11 @@ import {
   oauthStartPath,
   type OAuthProvider,
 } from "@/shared/constants/oauth";
+import {
+  isPreviousPage,
+  loginPath,
+  toSafeNextPath,
+} from "@/shared/lib/login-next";
 import { GoogleLoginButton } from "./_components/google-login-button";
 import { KakaoLoginButton } from "./_components/kakao-login-button";
 import { cn } from "cn";
@@ -57,7 +62,13 @@ export default function LoginPage({ searchParams }: PageProps<"/login">) {
   const { login } = useLogin();
 
   // 소셜 로그인 실패로 되돌아온 경우(/oauth/callback → /login?error=...).
-  const { error: socialError, notice } = React.use(searchParams);
+  // next는 로그인이 필요해 넘어온 화면이다. 주소에 있는 값이라 앱 안의 경로만 쓴다.
+  const {
+    error: socialError,
+    notice,
+    next: nextParam,
+  } = React.use(searchParams);
+  const next = toSafeNextPath(nextParam);
   const socialErrorMessage =
     typeof socialError === "string"
       ? (SOCIAL_ERROR_MESSAGES[socialError] ?? null)
@@ -86,8 +97,8 @@ export default function LoginPage({ searchParams }: PageProps<"/login">) {
   // 시 토스트가 다시 뜨지 않게 한다. 히스토리를 늘리지 않도록 replace한다.
   React.useEffect(() => {
     if (socialError === undefined && notice === undefined) return;
-    window.history.replaceState(null, "", "/login");
-  }, [socialError, notice]);
+    window.history.replaceState(null, "", loginPath(next));
+  }, [socialError, notice, next]);
 
   // 토스트는 잠시 후 자동으로 사라진다.
   React.useEffect(() => {
@@ -127,15 +138,25 @@ export default function LoginPage({ searchParams }: PageProps<"/login">) {
       setFocus("email");
       return;
     }
-    // 뒤로가기로 로그인 화면에 돌아오지 않도록 replace로 이동한다.
-    router.replace("/");
+    if (!next) {
+      // 뒤로가기로 로그인 화면에 돌아오지 않도록 replace로 이동한다.
+      router.replace("/");
+    } else if (isPreviousPage(next)) {
+      // 앱 안에서 넘어왔으면 보던 화면이 이미 히스토리에 있다. 새로 이동하면
+      // 뒤로가기를 눌러도 같은 화면이 한 번 더 나온다.
+      router.back();
+    } else {
+      // 가드(proxy.ts)가 보낸 경우. 라우터가 "next는 로그인 화면으로 간다"는
+      // 응답을 기억하고 있어, router.replace로는 로그인 화면에 그대로 머문다.
+      window.location.replace(next);
+    }
   });
 
   // 소셜 로그인 시작. 백엔드 → 구글·카카오로 이어지는 302 체인을 타야 하므로
   // 라우터 이동이 아니라 전체 페이지 이동이다. 성공하면 백엔드가
   // /oauth/callback으로 되돌려 보내고, 거기서 토큰 교환까지 끝난다.
   const startSocialLogin = (provider: OAuthProvider) => {
-    window.location.href = oauthStartPath(provider);
+    window.location.href = oauthStartPath(provider, next);
   };
 
   return (
