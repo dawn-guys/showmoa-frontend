@@ -14,13 +14,14 @@ interface FeaturedPosterProps {
 export function FeaturedPoster({ src, alt }: FeaturedPosterProps) {
   return (
     <div className="relative aspect-[345/300] w-full overflow-hidden rounded-[15px] bg-muted">
-      {/* 배경: 블러 처리한 동일 포스터 (가장자리 비침 방지를 위해 살짝 확대) */}
+      {/* 배경: 블러 처리한 동일 포스터 (가장자리 비침 방지를 위해 살짝 확대).
+          14px 블러로 뭉개지는 장식이라 화면 폭보다 훨씬 작은 이미지를 받는다. */}
       <Image
         src={src}
         alt=""
         aria-hidden
         fill
-        sizes="(max-width: 480px) 100vw, 480px"
+        sizes="64px"
         className="scale-110 object-cover blur-[14px]"
       />
       {/* 어둡게 덮는 오버레이 */}
@@ -33,6 +34,9 @@ export function FeaturedPoster({ src, alt }: FeaturedPosterProps) {
             alt={alt}
             fill
             sizes="(max-width: 480px) 41vw, 200px"
+            // 홈·상세 첫 화면의 가장 큰 이미지(LCP)라 지연 로딩하지 않는다.
+            loading="eager"
+            fetchPriority="high"
             className="object-cover"
           />
         </div>
