@@ -11,23 +11,25 @@ export function DetailSkeleton() {
       <main
         aria-busy="true"
         aria-label="공연 정보를 불러오는 중"
-        className="flex flex-col gap-5 px-[15px] pt-2 pb-[calc(3.5rem+18px+env(safe-area-inset-bottom)+1.5rem)]"
+        className="flex flex-col gap-7 px-[15px] pt-2 pb-[calc(3.5rem+18px+env(safe-area-inset-bottom)+1.5rem)]"
       >
-        {/* 제목·주소·태그 */}
-        <div className="flex flex-col gap-2.5">
-          <Skeleton className="h-5.5 w-3/5" aria-hidden />
-          <Skeleton className="h-4 w-2/5" aria-hidden />
-          <Skeleton className="h-5 w-16 rounded-full" aria-hidden />
+        {/* 제목·공연장·태그. 줄 높이를 실제 콘텐츠와 맞춰 로드 후 포스터가 밀리지 않게 한다. */}
+        <div>
+          <div className="flex h-11 items-center">
+            <Skeleton className="h-5.5 w-3/5" aria-hidden />
+          </div>
+          <Skeleton className="mb-3 h-4.5 w-2/5" aria-hidden />
+          <Skeleton className="h-5.5 w-16 rounded-full" aria-hidden />
         </div>
 
-        {/* 포스터 */}
-        <Skeleton
-          className="aspect-[345/300] w-full rounded-[15px]"
-          aria-hidden
-        />
-
-        {/* 상세 보기 버튼 */}
-        <Skeleton className="h-11 w-full rounded-md" aria-hidden />
+        {/* 포스터 + 상세 보기 버튼 */}
+        <div className="flex flex-col gap-3.5">
+          <Skeleton
+            className="aspect-[345/300] w-full rounded-[15px]"
+            aria-hidden
+          />
+          <Skeleton className="h-11 w-full rounded-md" aria-hidden />
+        </div>
 
         {/* 공연 정보 */}
         <div className="flex flex-col gap-4">
