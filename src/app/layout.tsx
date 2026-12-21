@@ -10,8 +10,16 @@ export const metadata: Metadata = {
   title: "show moa",
   description: "전국 공연과 공연장을 한 곳에서",
   formatDetection: { telephone: false, email: false, address: false },
-  // public/favicon.svg를 파비콘으로 연결한다.
-  icons: { icon: [{ url: "/favicon.svg", type: "image/svg+xml" }] },
+  // public/favicon.svg를 파비콘으로 연결한다. apple은 iOS 홈 화면 아이콘이다(iOS는
+  // manifest의 아이콘보다 이것을 먼저 쓴다).
+  icons: {
+    icon: [{ url: "/favicon.svg", type: "image/svg+xml" }],
+    apple: [{ url: "/icons/apple-touch-icon.png", sizes: "180x180" }],
+  },
+  // iOS 홈 화면에서 열었을 때. "black"은 상태 표시줄을 화면과 겹치지 않게 따로 둔다.
+  // "black-translucent"로 바꾸면 화면이 그 아래까지 올라가므로, 모든 상단 바와
+  // 드로워에 safe-area-inset-top 여백을 넣어야 한다.
+  appleWebApp: { capable: true, title: "쇼모아", statusBarStyle: "black" },
 };
 
 export const viewport: Viewport = {
