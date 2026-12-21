@@ -1,15 +1,10 @@
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import type { Metadata, Viewport } from "next";
-import localFont from "next/font/local";
+// Pretendard 가변 폰트를 글자 묶음(unicode-range)별 파일로 나눈 선언이다.
+// 브라우저가 화면에 나온 글자가 든 묶음만 받는다(통짜 파일은 2MB였다).
+import "pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css";
 import "./globals.css";
 import { Providers } from "./providers";
-
-const pretendard = localFont({
-  src: "./fonts/PretendardVariable.woff2",
-  display: "swap",
-  weight: "45 920",
-  variable: "--font-pretendard",
-});
 
 export const metadata: Metadata = {
   title: "show moa",
@@ -35,7 +30,7 @@ const splashSkipScript = `(function(){try{if(sessionStorage.getItem('showmoa:spl
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="ko" className={pretendard.variable}>
+    <html lang="ko">
       {/* black gutter behind the app column so #121212 stands out above 480px */}
       <body className="bg-black font-sans text-foreground antialiased">
         {/* 스플래시 pre-paint 스킵 스크립트: 앱 마크업보다 먼저 실행돼야 한다. */}
