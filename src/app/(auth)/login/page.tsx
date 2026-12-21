@@ -25,6 +25,7 @@ import {
   toSafeNextPath,
 } from "@/shared/lib/login-next";
 import { GoogleLoginButton } from "./_components/google-login-button";
+import { InAppBrowserNotice } from "./_components/in-app-browser-notice";
 import { KakaoLoginButton } from "./_components/kakao-login-button";
 import { cn } from "cn";
 
@@ -48,6 +49,10 @@ const DUPLICATE_EMAIL_ERROR_MESSAGE =
 const PASSWORD_CHANGED_NOTICE = "password-changed";
 const PASSWORD_CHANGED_MESSAGE =
   "비밀번호를 변경했습니다. 다시 로그인 해주세요";
+// 인앱 브라우저 안내에서 주소를 복사했을 때. 상세 화면의 주소 복사와 같은 문구다.
+const COPIED_MESSAGE = "주소를 복사 했습니다";
+const COPY_ERROR_MESSAGE = "예상치 못한 오류가 발생했습니다";
+const SUCCESS_MESSAGES = [PASSWORD_CHANGED_MESSAGE, COPIED_MESSAGE];
 const TOAST_ID = "login-error-toast";
 
 // 소셜 로그인 실패 사유(/oauth/callback → /login?error=...)별 토스트 문구.
@@ -162,11 +167,13 @@ export default function LoginPage({ searchParams }: PageProps<"/login">) {
   return (
     <div className="flex min-h-dvh flex-col">
       {/* 상단 토스트: 위에서 스르륵 내려왔다가 일정 시간 뒤 다시 올라가 사라진다.
-          비밀번호 변경 안내만 success, 나머지는 error다. */}
+          SUCCESS_MESSAGES만 success, 나머지는 error다. */}
       <AnimatedToast
         open={!!toast}
         message={toast ?? ""}
-        variant={toast === PASSWORD_CHANGED_MESSAGE ? "success" : "error"}
+        variant={
+          toast && SUCCESS_MESSAGES.includes(toast) ? "success" : "error"
+        }
         id={TOAST_ID}
       />
 
@@ -252,6 +259,11 @@ export default function LoginPage({ searchParams }: PageProps<"/login">) {
 
         {/* 소셜 로그인 버튼(컴포넌트 분리). 시작 라우트로 이동만 하고,
             이후 흐름(코드 교환·토큰 저장)은 /oauth/callback이 서버에서 처리한다. */}
+        <InAppBrowserNotice
+          className="mt-2.5"
+          next={next}
+          onCopy={(ok) => setToast(ok ? COPIED_MESSAGE : COPY_ERROR_MESSAGE)}
+        />
         <GoogleLoginButton
           className="mt-2.5"
           onClick={() => startSocialLogin("google")}
