@@ -199,14 +199,19 @@
 
 ## 3. proxy 가드 보완 — #78
 
-**현재 상태**: matcher `/login`, `/notification`, `/password/update`, `/setting/withdraw`. refreshToken 쿠키(`sm_rt`) 존재만 본다(UX 게이트, 실제 차단은 백엔드 401). 찜·캘린더는 `GuestGate` 컴포넌트로 처리한다.
+**현재 상태**: matcher는 로그인이 필요한 화면(`/notification`, `/password/update`, `/setting/withdraw`)과 비로그인 전용 화면(`/login`, `/signup`, `/password/find`)이다. refreshToken 쿠키(`sm_rt`) 존재만 본다(UX 게이트, 실제 차단은 백엔드 401). 찜·캘린더는 `GuestGate` 컴포넌트로 처리한다. 돌아갈 경로를 만들고 검사하는 코드는 `src/shared/lib/login-next.ts`에 있다.
 
 ### 할 작업
 
-- [ ] 로그인 후 원래 화면으로 돌아오기: 가드가 `/login?next=<원래 경로>`로 보내고, 로그인 성공 시 `next`로 이동
-- [ ] `next`는 `/`로 시작하는 내부 경로만 허용 (`//evil.com`, `https://` 차단 → 오픈 리다이렉트 방지)
-- [ ] 소셜 로그인 콜백(`/oauth/callback`)에서도 `next` 유지
-- [ ] 로그인 상태에서 `/signup`, `/password/find` 접근 시 홈으로 보낼지 결정 후 matcher 반영
+- [x] 로그인 후 원래 화면으로 돌아오기: 가드가 `/login?next=<원래 경로>`로 보내고, 로그인 성공 시 `next`로 이동
+  - 가드 말고 앱 안에서 로그인으로 보내는 곳(찜·캘린더의 로그인 안내, 상세·지도의 로그인 유도 모달)도 `next`를 넘긴다
+  - 바로 앞 화면이 `next`면 새로 이동하지 않고 뒤로 간다. 새로 이동하면 뒤로가기를 눌러도 같은 화면이 한 번 더 나온다. Navigation API가 없는 브라우저에서는 새로 이동한다
+  - 가드가 보낸 경우는 `router.replace`가 아니라 전체 페이지로 이동한다. 라우터가 `next` → `/login` 리다이렉트를 기억하고 있어, 로그인에 성공해도 로그인 화면에 머물렀다
+- [x] `next`는 `/`로 시작하는 내부 경로만 허용 (`//evil.com`, `https://` 차단 → 오픈 리다이렉트 방지)
+  - 앞 글자만 보면 `/\evil.com`, `/<탭>/evil.com`, `/.//evil.com`을 놓친다. 브라우저와 같은 규칙(`URL`)으로 해석한 결과로 판단한다(`toSafeNextPath`)
+- [x] 소셜 로그인 콜백(`/oauth/callback`)에서도 `next` 유지
+  - 시작 라우트가 httpOnly 쿠키(`oauth_next`, 10분)에 담고 콜백이 읽은 뒤 지운다. 실패하면 `next`를 붙여 로그인 화면으로 돌려보낸다
+- [x] 로그인 상태에서 `/signup`, `/password/find` 접근 시 홈으로 보낼지 결정 후 matcher 반영 → `/login`과 같이 홈으로 보낸다. 로그인한 사용자의 비밀번호 변경은 `/password/update`가 맡는다
 - [ ] 쿠키 이름 상수 중복(`proxy.ts`, `backend.server.ts`) — 값이 어긋나면 가드가 조용히 깨지므로 주석 + 간단한 테스트로 고정
 
 ### 고도화 방법
@@ -216,8 +221,10 @@
 
 ### 확인 방법
 
-- [ ] 비로그인으로 `/setting/withdraw` 접근 → 로그인 → `/setting/withdraw` 복귀
-- [ ] `/login?next=https://example.com` → 홈으로 이동 (외부로 안 나감)
+- [x] 비로그인으로 `/setting/withdraw` 접근 → 로그인 → `/setting/withdraw` 복귀
+- [x] `/login?next=https://example.com` → 홈으로 이동 (외부로 안 나감)
+
+흉내 낸 백엔드를 붙인 프로덕션 빌드에서 쿠키·가드·소셜 로그인 왕복까지 확인했다. 실제 구글·카카오 로그인과 지도의 하트(네이버 지도 키 필요)는 확인하지 못했다.
 
 ---
 
