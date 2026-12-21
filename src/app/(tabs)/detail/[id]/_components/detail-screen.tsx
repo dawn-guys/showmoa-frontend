@@ -10,6 +10,7 @@ import { HeartBurst, useHeartBurst } from "@/shared/components/heart-burst";
 import { usePerformanceDetail } from "@/app/(tabs)/detail/[id]/_hooks/usePerformanceDetail";
 import { usePerformancePreview } from "@/app/(tabs)/detail/[id]/_hooks/usePerformancePreview";
 import { useBlockedDetailFields } from "@/app/(tabs)/detail/[id]/_hooks/useBlockedDetailFields";
+import { copyText } from "@/shared/lib/copy-text";
 import { currentPath, loginPath } from "@/shared/lib/login-next";
 import {
   useToggleWishlist,
@@ -39,17 +40,6 @@ interface DetailScreenProps {
 interface ToastState {
   message: string;
   variant: ToastVariant;
-}
-
-// 클립보드 복사(사용자 제스처 안에서만 호출). 미지원·거부 시 false를 돌려준다.
-async function copyToClipboard(text: string): Promise<boolean> {
-  try {
-    if (!navigator.clipboard?.writeText) return false;
-    await navigator.clipboard.writeText(text);
-    return true;
-  } catch {
-    return false;
-  }
 }
 
 /** 섹션 사이 전체 폭 구분 바(#090909). 대응 토큰이 없어 임시 하드코딩. */
@@ -94,7 +84,7 @@ export function DetailScreen({ id }: DetailScreenProps) {
   if (!summary) return <DetailSkeleton />;
 
   const handleShare = async () => {
-    const ok = await copyToClipboard(window.location.href);
+    const ok = await copyText(window.location.href);
     setToast(
       ok
         ? { message: "주소를 복사 했습니다", variant: "success" }
@@ -103,7 +93,7 @@ export function DetailScreen({ id }: DetailScreenProps) {
   };
 
   const handleCopyAddress = async (text: string) => {
-    const ok = await copyToClipboard(text);
+    const ok = await copyText(text);
     setToast(
       ok
         ? { message: "공연장 주소를 복사 했습니다", variant: "success" }
