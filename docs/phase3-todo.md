@@ -14,7 +14,7 @@
 | 서버 상태 튜닝 (캐시, 재시도, 프리패치) | Phase 3에서 처리 (#74, #75) |
 | 소셜 로그인 인앱 브라우저 감지 | Phase 3에서 처리 (#79), 실제 기기 확인 남음 |
 | 성능 최적화 | **남음** |
-| PWA | **남음** |
+| PWA | Phase 3에서 홈 화면 설치까지 처리 (#80), 실제 기기 확인 남음 |
 
 ## 작업 순서 (제안)
 
@@ -267,14 +267,18 @@
 
 ## 5. PWA — #80
 
-**현재 상태**: manifest·서비스 워커 없음.
+**현재 상태**: 홈 화면에 추가하면 주소창 없이 앱처럼 열린다. 앱 정보는 `src/app/manifest.ts`, iOS용 정보는 `src/app/layout.tsx`의 `appleWebApp`·`icons.apple`, 아이콘은 `public/icons/`에 있다. 서비스 워커는 없다. Chrome은 서비스 워커 없이도 설치할 수 있다.
 
 ### 할 작업
 
-- [ ] `src/app/manifest.ts` 작성 — `name`, `short_name`("쇼모아"), `start_url: "/"`, `display: "standalone"`, `theme_color`, `background_color`
-- [ ] 아이콘: 192·512px, maskable 버전 (디자인 자산 `/mnt/project-files/design` 활용)
-- [ ] iOS: `apple-touch-icon`, `appleWebApp` 메타데이터, status bar 스타일, safe-area 여백 (blueprint 모바일 규칙)
-- [ ] 오프라인 안내 페이지 (네트워크 없을 때 빈 화면 대신)
+- [x] `src/app/manifest.ts` 작성 — `name`, `short_name`("쇼모아"), `start_url: "/"`, `display: "standalone"`, `theme_color`, `background_color`
+- [x] 아이콘: 192·512px, maskable 버전
+  - `public/favicon.svg`의 S 마크로 만들었다. `logo.svg`는 가로로 긴 글자라 작은 정사각형에서 읽히지 않는다
+  - 일반 아이콘은 파비콘 그대로(원형, 바깥 투명)다. maskable과 iOS용은 `#121212`로 끝까지 채우고 마크를 높이 60%로 가운데 둔다. 아이콘을 바꾸면 `public/icons/`의 다섯 파일을 모두 바꾼다
+- [x] iOS: `apple-touch-icon`, `appleWebApp` 메타데이터, status bar 스타일, safe-area 여백
+  - 상태 표시줄은 `black`이다. 화면과 겹치지 않아 상단 여백이 필요 없다. `black-translucent`는 화면이 상태 표시줄 아래까지 올라가, 모든 상단 바와 드로워에 `safe-area-inset-top`을 넣어야 한다
+  - 하단 여백은 이미 `pb-safe`로 처리돼 있다
+- [ ] 오프라인 안내 페이지 (네트워크 없을 때 빈 화면 대신) — 서비스 워커가 있어야 보여줄 수 있어 #80에서 뺐다
 
 ### 고도화 방법
 
@@ -284,7 +288,8 @@
 
 ### 확인 방법
 
-- [ ] Lighthouse / DevTools Application 탭에서 설치 가능(installable) 확인
+- [x] DevTools에서 설치 가능(installable) 확인 — Chrome 161에서 manifest 오류와 설치를 막는 이유가 없고 `beforeinstallprompt`가 발생했다. 실제로 설치해 실행하니 `display-mode: standalone`으로 열렸다. Lighthouse는 PWA 항목이 없어져 쓰지 않았다
+- [x] 주소창과 뒤로가기 버튼이 없어도 모든 화면에 하단 탭이나 뒤로 가기가 있는지
 - [ ] 안드로이드 Chrome·iOS Safari에서 홈 화면 추가 후 standalone으로 열리는지
 
 ---
