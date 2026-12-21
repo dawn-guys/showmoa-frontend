@@ -10,6 +10,7 @@ import { HeartBurst, useHeartBurst } from "@/shared/components/heart-burst";
 import { usePerformanceDetail } from "@/app/(tabs)/detail/[id]/_hooks/usePerformanceDetail";
 import { usePerformancePreview } from "@/app/(tabs)/detail/[id]/_hooks/usePerformancePreview";
 import { useBlockedDetailFields } from "@/app/(tabs)/detail/[id]/_hooks/useBlockedDetailFields";
+import { currentPath, loginPath } from "@/shared/lib/login-next";
 import {
   useToggleWishlist,
   WISHLIST_ERROR_MESSAGE,
@@ -212,8 +213,11 @@ export function DetailScreen({ id }: DetailScreenProps) {
         description="로그인이 필요한 서비스 입니다. 로그인 하시겠습니까?"
         confirmLabel="로그인 하기"
         // 모달 닫기(?login 제거)가 URL에 반영된 뒤 이동한다. 먼저 이동하면 뒤늦은
-        // URL 갱신이 현재 페이지로 덮어써 /login 이동이 취소된다.
-        onConfirm={() => setLoginOpen(false).then(() => router.push("/login"))}
+        // URL 갱신이 현재 페이지로 덮어써 /login 이동이 취소되고, 로그인하고
+        // 돌아왔을 때 모달이 다시 열린다.
+        onConfirm={() =>
+          setLoginOpen(false).then(() => router.push(loginPath(currentPath())))
+        }
       />
     </>
   );

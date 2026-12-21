@@ -3,10 +3,12 @@ import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import {
   OAUTH_CODE_VERIFIER_COOKIE,
+  OAUTH_NEXT_COOKIE,
   OAUTH_PROVIDERS,
   type OAuthProvider,
 } from "@/shared/constants/oauth";
 import { backendBaseUrl, cookieOptions } from "@/shared/lib/backend.server";
+import { LOGIN_NEXT_PARAM, toSafeNextPath } from "@/shared/lib/login-next";
 
 /**
  * 소셜 로그인 시작. 백엔드의 OAuth 시작 URL로 넘긴다.
@@ -25,10 +27,10 @@ function isProvider(value: string): value is OAuthProvider {
 }
 
 // 구글·카카오 로그인 화면에 머무는 시간까지 버티도록 넉넉히 10분.
-const VERIFIER_MAX_AGE_SECONDS = 60 * 10;
+const FLOW_COOKIE_MAX_AGE_SECONDS = 60 * 10;
 
 export async function GET(
-  _request: Request,
+  request: Request,
   ctx: { params: Promise<{ provider: string }> },
 ) {
   const { provider } = await ctx.params;
@@ -44,7 +46,17 @@ export async function GET(
   cookieStore.set(
     OAUTH_CODE_VERIFIER_COOKIE,
     verifier,
-    cookieOptions(VERIFIER_MAX_AGE_SECONDS),
+    cookieOptions(FLOW_COOKIE_MAX_AGE_SECONDS),
+  );
+
+  // 돌아갈 곳이 없으면 지운다. 앞서 하다 만 로그인의 경로가 남아 있을 수 있다.
+  const next = toSafeNextPath(
+    new URL(request.url).searchParams.get(LOGIN_NEXT_PARAM),
+  );
+  cookieStore.set(
+    OAUTH_NEXT_COOKIE,
+    next ?? "",
+    cookieOptions(next ? FLOW_COOKIE_MAX_AGE_SECONDS : 0),
   );
 
   const url = new URL(`${backendBaseUrl()}/oauth2/authorization/${provider}`);
