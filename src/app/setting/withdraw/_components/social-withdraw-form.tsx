@@ -7,11 +7,9 @@ import { EmailVerification } from "@/shared/components/email-verification";
 import { LoadingSpinner } from "@/shared/components/loading-spinner";
 import { useOverlayFlag } from "@/shared/hooks/useOverlayFlag";
 import { useLogout } from "@/shared/hooks/useLogout";
-import { useWithdraw } from "../_hooks/use-withdraw";
 import { MODAL_CONFIRM, MODAL_DESCRIPTION, MODAL_TITLE } from "./withdraw-form";
 
-// 이메일·인증 번호 단계 안내 문구. docs/spec에 회원 탈퇴 스펙 문서가 없어
-// 요청받은 문구를 그대로 쓴다(스펙이 생기면 그쪽으로 옮긴다).
+// 이메일·인증 번호 단계 안내 문구(docs/spec/setting.md · 회원 탈퇴-소셜 계정).
 // 이메일이 고정돼 입력할 값이 없으므로, 이메일 단계는 발송 버튼을 누르도록 안내한다.
 const EMAIL_COPY = {
   sub: "이메일로 인증 번호를 발송해 주세요",
@@ -26,6 +24,7 @@ const CODE_COPY = {
 interface SocialWithdrawFormProps {
   /** 로그인한 계정 이메일. 인증 대상으로 고정되며 수정할 수 없다. */
   email: string;
+  withdraw: () => Promise<void>;
 }
 
 /**
@@ -38,9 +37,11 @@ interface SocialWithdrawFormProps {
  * 인증 통과 여부는 이 컴포넌트의 상태로만 들고 있어, 중간에 나갔다 다시 들어오면
  * 인증부터 다시 받는다.
  */
-export function SocialWithdrawForm({ email }: SocialWithdrawFormProps) {
+export function SocialWithdrawForm({
+  email,
+  withdraw,
+}: SocialWithdrawFormProps) {
   const router = useRouter();
-  const { withdraw } = useWithdraw();
   const { logout } = useLogout();
   // 확인 모달 열림 상태(일반 계정 탈퇴와 동일하게 URL 저장, 히스토리 미누적).
   const [confirmOpen, setConfirmOpen] = useOverlayFlag("confirm");

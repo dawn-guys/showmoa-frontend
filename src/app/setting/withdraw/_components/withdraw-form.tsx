@@ -6,13 +6,11 @@ import { cn } from "cn";
 import { PasswordField } from "@/shared/components/password-field";
 import { CtaButton } from "@/shared/components/cta-button";
 import { ConfirmModal } from "@/shared/components/confirm-modal";
-import { AnimatedToast } from "@/shared/components/toast";
 import { useOverlayFlag } from "@/shared/hooks/useOverlayFlag";
 import { useLogout } from "@/shared/hooks/useLogout";
-import { useWithdraw } from "../_hooks/use-withdraw";
+import { isApiError } from "@/shared/lib/api-error";
 
-// 안내 문구. docs/spec에 회원 탈퇴 스펙 문서가 없어 요청받은 문구를 그대로 쓴다
-// (스펙이 생기면 그쪽으로 옮긴다).
+// 안내 문구(docs/spec/setting.md · 회원 탈퇴-일반 계정).
 const MAIN = "본인 확인을 위해 비밀번호를 입력해 주세요";
 const SUB = "회원 탈퇴를 위해 현재 사용 중인 비밀번호를 입력해 주세요";
 // 비밀번호 인풋 placeholder는 로그인 화면과 동일한 기존 문구를 재사용한다.
@@ -27,40 +25,46 @@ export const MODAL_DESCRIPTION =
   "탈퇴 시 계정 정보 및 서비스 이용 기록이 모두 삭제되며 복구할 수 없습니다. 소셜 로그인의 경우 연동이 해제됩니다.";
 export const MODAL_CONFIRM = "회원 탈퇴";
 
-const TOAST_ID = "withdraw-error-toast";
-// 비밀번호 불일치 토스트. n은 실패 횟수로 치환한다.
+// 비밀번호 불일치 토스트. n은 백엔드가 센 실패 횟수로 치환한다.
 const failMessage = (n: number) =>
   `5회 중 ${n}번을 실패 하셨습니다. 인증번호를 확인해 주세요`;
+// 5번 틀려 잠겼거나(429) 서버 오류처럼 비밀번호와 무관한 실패.
+const RETRY_LATER = "잠시 후 다시 시도해 주세요";
+
+interface WithdrawFormProps {
+  withdraw: (password: string) => Promise<void>;
+  isWithdrawing: boolean;
+  /** 요청 실패를 알린다. 토스트는 WithdrawFlow가 띄운다. */
+  onFail: (message: string) => void;
+  /** 실패 토스트가 떠 있는 동안 인풋과 aria-describedby로 연결할 id. */
+  errorToastId?: string;
+}
 
 /**
  * 회원 탈퇴 폼(일반 계정). 비밀번호 입력 → "회원 탈퇴" CTA로 확인 모달을 띄우고, 모달에서
  * 한 번 더 확정해야 탈퇴 요청이 나간다. 응답이 실패(비밀번호 불일치 등)면 인풋
- * 테두리를 에러색으로 바꾸고 실패 횟수를 담은 토스트를 보여준다
- * (docs/spec/common-ui.md · 인풋 3, 토스트).
+ * 테두리를 에러색으로 바꾸고 토스트로 알린다(docs/spec/common-ui.md · 인풋 3, 토스트).
+ *
+ * 실패 횟수는 화면에서 세지 않고 응답의 attemptCount를 쓴다. 백엔드가 5분 동안
+ * 이어서 세므로, 화면을 나갔다 오거나 다른 기기에서 틀린 횟수도 맞아야 한다.
  */
-export function WithdrawForm() {
+export function WithdrawForm({
+  withdraw,
+  isWithdrawing,
+  onFail,
+  errorToastId,
+}: WithdrawFormProps) {
   const router = useRouter();
-  const { withdraw, isWithdrawing } = useWithdraw();
   const { logout } = useLogout();
   // 확인 모달 열림 상태를 URL에 저장하되 히스토리에는 쌓지 않는다.
   // 모달은 백드롭·Esc·취소로 닫으며 뒤로가기로 닫지 않는다(mobile.md).
   const [confirmOpen, setConfirmOpen] = useOverlayFlag("confirm");
 
   const [password, setPassword] = React.useState("");
-  // 누적 실패 횟수(토스트 문구의 n).
-  const [failCount, setFailCount] = React.useState(0);
   // 요청 실패 시 인풋 테두리에 에러색을 넣는다. 값을 고치면 걷어낸다.
   const [submitFailed, setSubmitFailed] = React.useState(false);
   // 탈퇴 성공 후 쿠키 정리·이동이 끝날 때까지 CTA 로딩을 이어 둔다.
   const [isFinishing, setIsFinishing] = React.useState(false);
-  const [toast, setToast] = React.useState<string | null>(null);
-
-  // 토스트는 잠시 후 자동으로 사라진다(비밀번호 재설정 화면과 동일).
-  React.useEffect(() => {
-    if (!toast) return;
-    const timer = setTimeout(() => setToast(null), 3000);
-    return () => clearTimeout(timer);
-  }, [toast]);
 
   const handlePasswordChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setPassword(e.target.value);
@@ -80,12 +84,13 @@ export function WithdrawForm() {
     setSubmitFailed(false);
     try {
       await withdraw(password);
-    } catch {
-      // 실패(비밀번호 불일치 등): 인풋 에러 테두리 + 실패 횟수 토스트.
-      const next = failCount + 1;
-      setFailCount(next);
+    } catch (error) {
+      // 세션이 끊긴 경우(401)는 WithdrawFlow가 로그인 유도 화면으로 바꾼다.
+      if (isApiError(error) && error.status === 401) return;
+
+      const attemptCount = isApiError(error) ? error.attemptCount : null;
       setSubmitFailed(true);
-      setToast(failMessage(next));
+      onFail(attemptCount === null ? RETRY_LATER : failMessage(attemptCount));
       return;
     }
 
@@ -103,13 +108,6 @@ export function WithdrawForm() {
 
   return (
     <>
-      {/* 상단 에러 토스트: 비밀번호 불일치 시 실패 횟수를 담아 보여준다. */}
-      <AnimatedToast
-        open={!!toast}
-        message={toast ?? ""}
-        variant="error"
-        id={TOAST_ID}
-      />
       <div className="flex flex-1 flex-col px-4 pt-4 pb-5">
         <h2 className="text-h1 text-foreground">{MAIN}</h2>
         <p className="mt-2.5 text-sm font-medium break-keep text-muted-foreground">
@@ -130,7 +128,7 @@ export function WithdrawForm() {
             onChange={handlePasswordChange}
             // 요청 실패 시 에러 테두리 + 토스트와 연결(문구는 토스트가 안내).
             aria-invalid={submitFailed || undefined}
-            aria-describedby={submitFailed && toast ? TOAST_ID : undefined}
+            aria-describedby={submitFailed ? errorToastId : undefined}
           />
           <CtaButton
             type="submit"

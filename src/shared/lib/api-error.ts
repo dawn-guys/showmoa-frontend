@@ -12,12 +12,23 @@ export class ApiError extends Error {
    * 분기하면 문구가 바뀌는 순간 깨지므로 분기는 이 값으로 한다.
    */
   readonly type: string | null;
+  /**
+   * 백엔드가 센 실패 횟수(problem+json 확장 필드 attemptCount). 탈퇴 비밀번호
+   * 불일치처럼 횟수를 세는 실패에만 있고, 나머지는 null이다.
+   */
+  readonly attemptCount: number | null;
 
-  constructor(status: number, message: string, type: string | null = null) {
+  constructor(
+    status: number,
+    message: string,
+    type: string | null = null,
+    attemptCount: number | null = null,
+  ) {
     super(message);
     this.name = "ApiError";
     this.status = status;
     this.type = type;
+    this.attemptCount = attemptCount;
   }
 }
 
@@ -64,13 +75,27 @@ export async function toApiError(response: Response): Promise<ApiError> {
           "type" in parsed && typeof parsed.type === "string"
             ? parsed.type
             : null;
+        const attemptCount =
+          "attemptCount" in parsed && typeof parsed.attemptCount === "number"
+            ? parsed.attemptCount
+            : null;
 
         if ("detail" in parsed && typeof parsed.detail === "string") {
-          return new ApiError(response.status, parsed.detail, type);
+          return new ApiError(
+            response.status,
+            parsed.detail,
+            type,
+            attemptCount,
+          );
         }
         // problem+json이 아닌 응답이 섞여 들어올 때를 위한 대비.
         if ("message" in parsed && typeof parsed.message === "string") {
-          return new ApiError(response.status, parsed.message, type);
+          return new ApiError(
+            response.status,
+            parsed.message,
+            type,
+            attemptCount,
+          );
         }
       }
     } catch {
