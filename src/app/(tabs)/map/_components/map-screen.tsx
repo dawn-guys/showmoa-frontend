@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { parseAsFloat, useQueryState } from "nuqs";
 import { AnimatedToast } from "@/shared/components/toast";
 import { LoadingSpinner } from "@/shared/components/loading-spinner";
@@ -35,6 +35,48 @@ const EMPTY_THEATRES: TheatreMapResponse[] = [];
 const EMPTY_PERFORMANCES: PerformanceResponse[] = [];
 
 /**
+ * 지도 화면. 본문은 URL의 딥링크 좌표로 초기 중심을 정하므로 통째로 경계에 넣고,
+ * 정적 HTML에는 첫 로드와 같은 스켈레톤을 넣는다.
+ */
+export function MapScreen() {
+  // 네이버 지도 키가 없으면 지도를 띄울 수 없어 플레이스홀더를 노출한다.
+  if (!NAVER_MAP_CLIENT_ID) {
+    return (
+      <main className="flex min-h-dvh flex-col items-center justify-center gap-2 px-8 pb-safe-nav text-center">
+        <h1 className="text-h2 font-semibold text-foreground">지도</h1>
+        <p className="text-body2 text-muted-foreground">
+          네이버 지도 키가 설정되지 않아 지도를 표시할 수 없습니다.
+        </p>
+      </main>
+    );
+  }
+
+  return (
+    <Suspense fallback={<MapFallback />}>
+      <MapContent />
+    </Suspense>
+  );
+}
+
+/**
+ * 정적 HTML에 들어가는 지도 로딩 화면. 곧 실제 화면으로 바뀌며 입력값이
+ * 사라지므로 검색창은 inert로 조작을 막는다.
+ */
+function MapFallback() {
+  return (
+    <main className="relative h-dvh overflow-hidden bg-[#f6f6f6]">
+      <MapSkeleton />
+      <div
+        inert
+        className="absolute inset-x-0 top-0 z-30 px-4 pt-[calc(env(safe-area-inset-top)+12px)]"
+      >
+        <MapSearchBar onSearch={() => {}} />
+      </div>
+    </main>
+  );
+}
+
+/**
  * 지도 화면 오케스트레이터. 지도·검색·바텀 시트·동의 모달을 연결한다.
  * 지도 인스턴스 제어(현재 위치/극장 이동)는 MapView의 imperative handle로 위임한다.
  *
@@ -42,7 +84,7 @@ const EMPTY_PERFORMANCES: PerformanceResponse[] = [];
  * 초기 중심·줌 기준 범위를 알려 주면 그때 첫 조회가 나간다. 이후에는 지도가
  * idle이 될 때마다 범위가 갱신되며 재조회된다.
  */
-export function MapScreen() {
+function MapContent() {
   // 위치 권한 상태로만 모달 노출을 정한다(로그인 여부와 무관한 공통 동작).
   const { shouldPrompt, isGranted, isChecking, dismiss } = useLocationConsent();
 
@@ -292,18 +334,6 @@ export function MapScreen() {
   }, [dragFetching]);
 
   const isRefetching = dragFetching && dragSpinnerReady;
-
-  // 네이버 지도 키가 없으면 지도를 띄울 수 없어 플레이스홀더를 노출한다.
-  if (!NAVER_MAP_CLIENT_ID) {
-    return (
-      <main className="flex min-h-dvh flex-col items-center justify-center gap-2 px-8 pb-safe-nav text-center">
-        <h1 className="text-h2 font-semibold text-foreground">지도</h1>
-        <p className="text-body2 text-muted-foreground">
-          네이버 지도 키가 설정되지 않아 지도를 표시할 수 없습니다.
-        </p>
-      </main>
-    );
-  }
 
   return (
     <main className="relative h-dvh overflow-hidden bg-[#f6f6f6]">

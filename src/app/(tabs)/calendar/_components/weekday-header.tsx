@@ -6,8 +6,11 @@ import { cn } from "cn";
 import { WEEKDAY_LABELS } from "../_lib/calendar";
 
 interface WeekdayHeaderProps {
-  /** 오늘. 월간 뷰에서 오늘 요일 라벨을 주조색으로 강조한다. */
-  today: Date;
+  /**
+   * 오늘. 월간 뷰에서 오늘 요일 라벨을 주조색으로 강조한다. 오늘을 아직 알 수
+   * 없는 정적 HTML에서는 생략하며, 이때는 강조하지 않는다.
+   */
+  today?: Date;
   /**
    * 주간 뷰에서 선택 가능한 이번 주 7일. 넘기면 각 요일이 버튼이 되어
    * 해당 날짜를 선택할 수 있다. 넘기지 않으면(월간 뷰) 정적 라벨만 표시한다.
@@ -39,7 +42,7 @@ export function WeekdayHeader({
   selectedDate,
   onSelectDate,
 }: WeekdayHeaderProps) {
-  const todayIndex = mondayIndex(today);
+  const todayIndex = today ? mondayIndex(today) : -1;
 
   // 주간 뷰: 각 요일이 날짜 선택 버튼.
   if (weekDays && onSelectDate) {

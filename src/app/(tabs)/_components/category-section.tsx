@@ -1,11 +1,13 @@
 "use client";
 
+import { Suspense } from "react";
 import { parseAsStringLiteral, useQueryState } from "nuqs";
 import { Skeleton } from "@/shared/components/ui/skeleton";
 import {
   GENRE_FILTER_OPTIONS,
   type GenreFilterOption,
 } from "@/shared/constants/genre";
+import type { PerformanceListResponse } from "../_types";
 import { useCategoryPerformances } from "../_hooks/useCategoryPerformances";
 import { CategoryCard } from "./category-card";
 
@@ -22,14 +24,48 @@ const gridClassName =
  * 빈 상태 문구를 대신 쓰면 "공연이 없다"는 사실과 다른 안내가 되기 때문이다.
  */
 export function CategorySection() {
+  return (
+    <Suspense fallback={<CategoryContent genre="전체" isLoading />}>
+      <CategoryWithGenre />
+    </Suspense>
+  );
+}
+
+/** URL의 genre를 읽어 해당 장르를 조회한다. */
+function CategoryWithGenre() {
   const [genre, setGenre] = useQueryState<GenreFilterOption>(
     "genre",
     parseAsStringLiteral(GENRE_FILTER_OPTIONS).withDefault("전체"),
   );
   const { data, isLoading, isError } = useCategoryPerformances(genre);
 
-  const performances = data ?? [];
+  return (
+    <CategoryContent
+      genre={genre}
+      onSelectGenre={setGenre}
+      performances={data}
+      isLoading={isLoading}
+      isError={isError}
+    />
+  );
+}
 
+interface CategoryContentProps {
+  genre: GenreFilterOption;
+  /** 장르 선택. 정적 HTML(fallback)에서는 아직 동작이 없어 생략한다. */
+  onSelectGenre?: (genre: GenreFilterOption) => void;
+  performances?: PerformanceListResponse[];
+  isLoading: boolean;
+  isError?: boolean;
+}
+
+function CategoryContent({
+  genre,
+  onSelectGenre,
+  performances = [],
+  isLoading,
+  isError = false,
+}: CategoryContentProps) {
   return (
     <section
       aria-labelledby="category-heading"
@@ -50,7 +86,7 @@ export function CategorySection() {
               key={option}
               type="button"
               aria-pressed={genre === option}
-              onClick={() => setGenre(option)}
+              onClick={() => onSelectGenre?.(option)}
               className="shrink-0 rounded-sm text-[13px] whitespace-nowrap text-muted-foreground transition-colors outline-none hover:cursor-pointer focus-visible:ring-2 focus-visible:ring-ring aria-pressed:font-medium aria-pressed:text-primary"
             >
               {option}

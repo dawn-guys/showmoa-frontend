@@ -1,8 +1,6 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { HamburgerMenuLinearIcon } from "@solar-icons/react";
-import { GenreFilterSheet } from "@/shared/components/genre-filter-sheet";
 import { LoadMoreFooter } from "@/shared/components/load-more-footer";
 import { AnimatedToast } from "@/shared/components/toast";
 import { Skeleton } from "@/shared/components/ui/skeleton";
@@ -10,12 +8,12 @@ import {
   GENRE_API_VALUES,
   type GenreFilterOption,
 } from "@/shared/constants/genre";
-import { useOverlayFlag } from "@/shared/hooks/useOverlayFlag";
 import {
   useToggleWishlist,
   WISHLIST_ERROR_MESSAGE,
 } from "@/shared/hooks/useToggleWishlist";
 import { useWishlist } from "../_hooks/useWishlist";
+import { WishlistGenreFilter } from "./wishlist-genre-filter";
 import { WishlistItem } from "./wishlist-item";
 import { WishlistSearch } from "./wishlist-search";
 
@@ -49,9 +47,6 @@ export function WishlistLikedView() {
   const [genre, setGenre] = useState<GenreFilterOption>("전체");
   // 검색으로 확정된 질의어. 돋보기/Enter로 커밋한다.
   const [query, setQuery] = useState("");
-
-  // 바텀 시트 열림 상태(공통 훅으로 히스토리 미누적).
-  const [filterOpen, setFilterOpen] = useOverlayFlag("filter");
 
   // 실패 토스트는 잠시 후 스스로 사라진다. 뮤테이션 상태를 되돌려 닫는다.
   useEffect(() => {
@@ -96,15 +91,7 @@ export function WishlistLikedView() {
           좋아요 한 공연
         </h1>
         <p className="text-body1 font-medium text-disabled">{genre}</p>
-        <button
-          type="button"
-          aria-label="장르 필터 열기"
-          aria-haspopup="dialog"
-          onClick={() => setFilterOpen(true)}
-          className="ml-auto flex size-11 items-center justify-center rounded-full text-foreground outline-none hover:cursor-pointer focus-visible:ring-2 focus-visible:ring-ring active:bg-muted"
-        >
-          <HamburgerMenuLinearIcon size={30} />
-        </button>
+        <WishlistGenreFilter onApply={setGenre} />
       </div>
 
       {/* 제목 검색 */}
@@ -157,12 +144,6 @@ export function WishlistLikedView() {
           </ul>
         )}
       </section>
-
-      <GenreFilterSheet
-        open={filterOpen}
-        onOpenChange={setFilterOpen}
-        onApply={setGenre}
-      />
 
       {/* 찜 해제 실패 토스트 */}
       <AnimatedToast

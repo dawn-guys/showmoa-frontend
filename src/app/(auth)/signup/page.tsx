@@ -20,6 +20,25 @@ const SIGNUP_ERROR = "가입에 실패했어요. 잠시 후 다시 시도해 주
 const TOAST_ID = "signup-error-toast";
 
 /**
+ * 회원가입 화면. 퍼널이 URL(?step=)에 달려 있어 경계에 넣고, 정적 HTML에는
+ * 어느 단계에서나 같은 앱바만 넣는다.
+ */
+export default function SignupPage() {
+  return (
+    <React.Suspense
+      fallback={
+        <div className="flex min-h-dvh flex-col pb-safe">
+          <AppBar title="회원 가입" />
+          <main className="flex flex-1 flex-col" />
+        </div>
+      }
+    >
+      <SignupFunnel />
+    </React.Suspense>
+  );
+}
+
+/**
  * 회원가입 퍼널 호스트. 약관 동의 → 이메일 인증 → 비밀번호 설정 → 가입 완료의
  * 4단계를 ?step= 값에 따라 전환한다.
  *
@@ -27,7 +46,7 @@ const TOAST_ID = "signup-error-toast";
  * 담기는 것은 단계 이름뿐이고, 비밀번호는 스토리지에도 남기지 않는다. 그래서
  * 새로고침으로 상태가 사라지면 해당 단계를 진행할 수 없어 첫 단계부터 다시 받는다.
  */
-export default function SignupPage() {
+function SignupFunnel() {
   const { step, goTo } = useSignupFunnel();
   const { signup, isSigningUp } = useSignup();
 
