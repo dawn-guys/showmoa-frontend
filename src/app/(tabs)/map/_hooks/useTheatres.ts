@@ -3,7 +3,9 @@ import type {
   TheatreBoundsParams,
   TheatreMapResponse,
 } from "@/app/(tabs)/map/_types";
+import { STALE_TIME } from "@/shared/constants/stale-time";
 import { apiFetch } from "@/shared/lib/api";
+import { queryKeys } from "@/shared/lib/query-keys";
 
 /**
  * 현재 지도 범위에 있는 극장 목록을 조회한다(인증 불필요).
@@ -20,7 +22,7 @@ import { apiFetch } from "@/shared/lib/api";
  */
 export function useTheatres(bounds: TheatreBoundsParams | null) {
   return useQuery({
-    queryKey: ["map", "theatres", bounds],
+    queryKey: queryKeys.theatres.inBounds(bounds),
     queryFn: ({ signal }) =>
       apiFetch<TheatreMapResponse[]>("/api/theatres", {
         // enabled로 걸러지므로 이 시점의 bounds는 항상 있다.
@@ -29,5 +31,6 @@ export function useTheatres(bounds: TheatreBoundsParams | null) {
       }),
     enabled: bounds !== null,
     placeholderData: keepPreviousData,
+    staleTime: STALE_TIME.theatres,
   });
 }

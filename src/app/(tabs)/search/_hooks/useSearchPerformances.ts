@@ -4,7 +4,9 @@ import type {
   PerformanceSearchParams,
 } from "@/app/(tabs)/_types";
 import { GENRE_API_VALUES, type GenreCategory } from "@/shared/constants/genre";
+import { STALE_TIME } from "@/shared/constants/stale-time";
 import { apiFetch } from "@/shared/lib/api";
+import { queryKeys } from "@/shared/lib/query-keys";
 
 /** 한 번에 불러오는 검색 결과 수. 목록 끝에 닿으면 다음 페이지를 이어 붙인다. */
 const PAGE_SIZE = 20;
@@ -35,11 +37,12 @@ export function useSearchPerformances({
   const trimmed = keyword.trim();
 
   return useInfiniteQuery({
-    queryKey: [
-      "search",
-      "performances",
-      { keyword: trimmed, genres, areas, districts },
-    ],
+    queryKey: queryKeys.search.performances({
+      keyword: trimmed,
+      genres,
+      areas,
+      districts,
+    }),
     queryFn: ({ pageParam, signal }) => {
       // 빈 배열은 쿼리스트링에 아무것도 붙지 않아 "필터 없음"과 같다.
       const searchParams: PerformanceSearchParams = {
@@ -64,5 +67,6 @@ export function useSearchPerformances({
       lastPage.last ? undefined : lastPage.number + 1,
     // 검색어가 없으면 결과를 보여주지 않는 화면이라 요청도 하지 않는다.
     enabled: trimmed.length > 0,
+    staleTime: STALE_TIME.performanceList,
   });
 }

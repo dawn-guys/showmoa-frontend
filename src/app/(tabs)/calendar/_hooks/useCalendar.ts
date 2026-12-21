@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/shared/hooks/useAuth";
 import { apiFetch } from "@/shared/lib/api";
+import { queryKeys } from "@/shared/lib/query-keys";
 import type { WishlistCalendarResponse } from "../_types";
 
 /**
@@ -19,8 +20,8 @@ export function useCalendar(month: string) {
 
   const query = useQuery({
     // 월이 키에 들어가 달을 바꾸면 그 달로 다시 조회한다. 찜 해제 후의
-    // 무효화는 ["calendar"] 프리픽스로 걸려 이 키까지 함께 갱신된다.
-    queryKey: ["calendar", month],
+    // 무효화는 calendar.all() 프리픽스로 걸려 이 키까지 함께 갱신된다.
+    queryKey: queryKeys.calendar.month(month),
     queryFn: ({ signal }) =>
       apiFetch<WishlistCalendarResponse[]>("/api/wishlists/calendar", {
         searchParams: { month },

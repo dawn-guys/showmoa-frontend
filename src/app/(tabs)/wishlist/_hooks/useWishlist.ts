@@ -1,6 +1,7 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useAuth } from "@/shared/hooks/useAuth";
 import { apiFetch } from "@/shared/lib/api";
+import { queryKeys } from "@/shared/lib/query-keys";
 import type { SliceResponseWishlistItemResponse } from "../_types";
 
 /** 한 번에 불러오는 찜 목록 수. 목록 끝에 닿으면 다음 페이지를 이어 붙인다. */
@@ -19,7 +20,7 @@ export function useWishlist() {
   const { isLoggedIn, isLoading: isSessionLoading } = useAuth();
 
   const query = useInfiniteQuery({
-    queryKey: ["wishlist"],
+    queryKey: queryKeys.wishlist.list(),
     queryFn: ({ pageParam, signal }) =>
       apiFetch<SliceResponseWishlistItemResponse>("/api/wishlists", {
         searchParams: { page: pageParam, size: PAGE_SIZE },

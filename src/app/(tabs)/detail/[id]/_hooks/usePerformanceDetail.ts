@@ -1,5 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
+import { STALE_TIME } from "@/shared/constants/stale-time";
 import { apiFetch } from "@/shared/lib/api";
+import { queryKeys } from "@/shared/lib/query-keys";
 import type { PerformanceResponse } from "@/app/(tabs)/_types";
 
 /**
@@ -9,7 +11,8 @@ import type { PerformanceResponse } from "@/app/(tabs)/_types";
  */
 export function usePerformanceDetail(id: string) {
   return useQuery({
-    queryKey: ["detail", id],
+    queryKey: queryKeys.detail.byId(id),
     queryFn: () => apiFetch<PerformanceResponse>(`/api/performances/${id}`),
+    staleTime: STALE_TIME.performanceDetail,
   });
 }

@@ -1,14 +1,13 @@
 import { useQueries, type UseQueryResult } from "@tanstack/react-query";
+import { STALE_TIME } from "@/shared/constants/stale-time";
 import { apiFetch } from "@/shared/lib/api";
 import { isApiError } from "@/shared/lib/api-error";
+import { queryKeys } from "@/shared/lib/query-keys";
 import type { HolidayResponse } from "@/shared/types/holiday";
 
 /** 공휴일 API가 받는 연도 범위. 밖의 연도는 요청하지 않는다(서버가 400). */
 const MIN_YEAR = 2000;
 const MAX_YEAR = 2100;
-
-/** 임시공휴일이 생길 수 있어 하루보다 길게 캐시하지 않는다. */
-const HOLIDAY_STALE_TIME_MS = 24 * 60 * 60 * 1000;
 
 /**
  * GET /api/holidays 로 한 해 공휴일을 조회한다. 한 해 전체가 한 번에 오므로
@@ -60,10 +59,9 @@ export function useHolidayDates(years: number[]) {
 
   return useQueries({
     queries: uniqueYears.map((year) => ({
-      queryKey: ["holidays", year],
+      queryKey: queryKeys.holidays.year(year),
       queryFn: ({ signal }) => fetchHolidays(year, signal),
-      staleTime: HOLIDAY_STALE_TIME_MS,
-      refetchOnWindowFocus: false,
+      staleTime: STALE_TIME.holidays,
       retry: false,
     })),
     combine: combineHolidays,
