@@ -1,6 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
+import { STALE_TIME } from "@/shared/constants/stale-time";
 import { isApiError } from "@/shared/lib/api-error";
 import { apiFetch } from "@/shared/lib/api";
+import { queryKeys } from "@/shared/lib/query-keys";
 import type { UserResponse } from "@/shared/types/auth";
 
 /**
@@ -10,7 +12,7 @@ import type { UserResponse } from "@/shared/types/auth";
  */
 export function useAuth() {
   const { data: user = null, isLoading } = useQuery({
-    queryKey: ["auth", "me"],
+    queryKey: queryKeys.auth.me(),
     queryFn: async () => {
       try {
         return await apiFetch<UserResponse>("/api/users/me");
@@ -20,6 +22,10 @@ export function useAuth() {
       }
     },
     retry: false,
+    staleTime: STALE_TIME.session,
+    // 다른 탭에서 로그아웃하거나 계정을 바꿨을 수 있어, 전역에서 끈 포커스
+    // 재조회를 내 정보에만 켠다. staleTime이 지났을 때만 요청한다.
+    refetchOnWindowFocus: true,
   });
 
   return { user, isLoggedIn: user !== null, isLoading };

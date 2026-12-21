@@ -2,6 +2,8 @@
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiFetch } from "@/shared/lib/api";
+import { resetUserScopedQueries } from "@/shared/lib/query-client";
+import { queryKeys } from "@/shared/lib/query-keys";
 
 /**
  * 회원 탈퇴 요청 계층.
@@ -12,7 +14,8 @@ import { apiFetch } from "@/shared/lib/api";
  * 바디를 보내며, 백엔드가 직전 이메일 인증(purpose WITHDRAWAL) 통과 여부로
  * 본인을 확인한다. 인증이 없으면 400 email-not-verified가 온다.
  *
- * 성공하면 계정이 사라지므로 로그아웃과 동일하게 현재 사용자 쿼리를 비운다.
+ * 성공하면 계정이 사라지므로 로그아웃과 동일하게 현재 사용자와 사용자별
+ * 캐시를 비운다.
  * 남은 httpOnly 쿠키 정리는 화면이 로그아웃 라우트로 처리한다.
  */
 export function useWithdraw() {
@@ -23,8 +26,9 @@ export function useWithdraw() {
     mutationFn: (password?: string) =>
       apiFetch<void>("/api/users/me", { method: "DELETE", body: { password } }),
     onSuccess: async () => {
-      queryClient.setQueryData(["auth", "me"], null);
-      await queryClient.invalidateQueries({ queryKey: ["auth", "me"] });
+      queryClient.setQueryData(queryKeys.auth.me(), null);
+      resetUserScopedQueries(queryClient);
+      await queryClient.invalidateQueries({ queryKey: queryKeys.auth.me() });
     },
   });
 

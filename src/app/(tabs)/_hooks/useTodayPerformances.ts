@@ -5,6 +5,7 @@ import type { WishlistCalendarResponse } from "@/app/(tabs)/calendar/_types";
 import { isShowDay, toDateKey } from "@/app/(tabs)/calendar/_lib/calendar";
 import { useHolidayDates } from "@/shared/hooks/useHolidayDates";
 import { apiFetch } from "@/shared/lib/api";
+import { queryKeys } from "@/shared/lib/query-keys";
 
 /**
  * 오늘 공연하는 찜한 공연 목록을 조회한다. 공연 기간에 오늘이 들어 있어도
@@ -16,11 +17,14 @@ import { apiFetch } from "@/shared/lib/api";
  * 자정 전후에 하루가 밀리므로 쓰지 않고 로컬 시각을 그대로 포맷한다.
  *
  * 키와 요청이 캘린더 화면(useCalendar)과 같아 중복 요청이 없고,
- * useToggleWishlist의 ["calendar"] 무효화·낙관적 제거도 함께 적용된다.
+ * useToggleWishlist의 캘린더 무효화·낙관적 제거도 함께 적용된다.
  */
 export function useTodayPerformances() {
   const now = new Date();
   const month = format(now, "yyyy-MM");
+  // useQuery 안에서 만들면 린트가 아래 useCallback의 의존성이 나중에 바뀔 수
+  // 있다고 보고 오류를 낸다(react-hooks/preserve-manual-memoization).
+  const queryKey = queryKeys.calendar.month(month);
   const today = toDateKey(now);
 
   // 오늘이 공휴일인지 알아야 하므로 올해 공휴일을 함께 받는다(캘린더와 캐시 공유).
@@ -36,7 +40,7 @@ export function useTodayPerformances() {
   );
 
   const query = useQuery({
-    queryKey: ["calendar", month],
+    queryKey,
     queryFn: ({ signal }) =>
       apiFetch<WishlistCalendarResponse[]>("/api/wishlists/calendar", {
         searchParams: { month },

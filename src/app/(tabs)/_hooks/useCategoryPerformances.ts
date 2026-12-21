@@ -7,7 +7,9 @@ import {
   toGenresParam,
   type GenreFilterOption,
 } from "@/shared/constants/genre";
+import { STALE_TIME } from "@/shared/constants/stale-time";
 import { apiFetch } from "@/shared/lib/api";
+import { queryKeys } from "@/shared/lib/query-keys";
 
 /**
  * 카테고리 그리드(2행 가로 스크롤)에 한 번에 채우는 공연 수.
@@ -22,7 +24,7 @@ const PAGE_SIZE = 20;
  */
 export function useCategoryPerformances(genre: GenreFilterOption) {
   return useQuery({
-    queryKey: ["home", "category-performances", genre],
+    queryKey: queryKeys.home.categoryPerformances(genre),
     queryFn: ({ signal }) => {
       const searchParams: PerformanceSearchParams = {
         genres: toGenresParam(genre),
@@ -36,5 +38,6 @@ export function useCategoryPerformances(genre: GenreFilterOption) {
       });
     },
     select: (page) => page.content,
+    staleTime: STALE_TIME.performanceList,
   });
 }

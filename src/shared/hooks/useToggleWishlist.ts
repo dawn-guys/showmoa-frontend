@@ -14,6 +14,7 @@ import type {
 import type { WishlistCalendarResponse } from "@/app/(tabs)/calendar/_types";
 import { apiFetch } from "@/shared/lib/api";
 import { hasErrorType, isApiError } from "@/shared/lib/api-error";
+import { queryKeys } from "@/shared/lib/query-keys";
 
 /**
  * 찜 추가·취소 요청이 실패했을 때의 토스트 문구.
@@ -44,18 +45,6 @@ interface WishlistSnapshot {
   theatre: [QueryKey, unknown][];
   wishlist: [QueryKey, unknown][];
   calendar: [QueryKey, unknown][];
-}
-
-/**
- * 지도 바텀시트의 "극장별 공연 목록" 쿼리만 고른다.
- * 마커 쿼리(["map","theatres",bounds])와 프리픽스가 겹쳐 키 모양으로 구분한다.
- */
-function isTheatrePerformancesKey(queryKey: QueryKey): boolean {
-  return (
-    queryKey[0] === "map" &&
-    queryKey[1] === "theatres" &&
-    queryKey[3] === "performances"
-  );
 }
 
 /**
@@ -105,23 +94,22 @@ export function useToggleWishlist() {
     },
 
     onMutate: async ({ performanceId, wished }) => {
-      const detailKey = ["detail", String(performanceId)];
+      const detailKey = queryKeys.detail.byId(performanceId);
+      const wishlistKey = queryKeys.wishlist.all();
+      const calendarKey = queryKeys.calendar.all();
+      const theatreKey = queryKeys.theatrePerformances.all();
 
       // 진행 중인 재조회가 돌아와 낙관적 값을 덮어쓰지 않도록 먼저 멈춘다.
       await queryClient.cancelQueries({ queryKey: detailKey });
-      await queryClient.cancelQueries({ queryKey: ["wishlist"] });
-      await queryClient.cancelQueries({ queryKey: ["calendar"] });
-      await queryClient.cancelQueries({
-        predicate: ({ queryKey }) => isTheatrePerformancesKey(queryKey),
-      });
+      await queryClient.cancelQueries({ queryKey: wishlistKey });
+      await queryClient.cancelQueries({ queryKey: calendarKey });
+      await queryClient.cancelQueries({ queryKey: theatreKey });
 
       const snapshot: WishlistSnapshot = {
         detail: queryClient.getQueriesData({ queryKey: detailKey }),
-        wishlist: queryClient.getQueriesData({ queryKey: ["wishlist"] }),
-        calendar: queryClient.getQueriesData({ queryKey: ["calendar"] }),
-        theatre: queryClient.getQueriesData({
-          predicate: ({ queryKey }) => isTheatrePerformancesKey(queryKey),
-        }),
+        wishlist: queryClient.getQueriesData({ queryKey: wishlistKey }),
+        calendar: queryClient.getQueriesData({ queryKey: calendarKey }),
+        theatre: queryClient.getQueriesData({ queryKey: theatreKey }),
       };
 
       // 상세: isWished 하나만 뒤집는다.
@@ -132,7 +120,7 @@ export function useToggleWishlist() {
 
       // 지도 극장별 공연 목록: 해당 공연 항목의 isWished만 뒤집는다.
       queryClient.setQueriesData<PerformanceResponse[]>(
-        { predicate: ({ queryKey }) => isTheatrePerformancesKey(queryKey) },
+        { queryKey: theatreKey },
         (old) =>
           old?.map((item) =>
             item.id === performanceId ? { ...item, isWished: wished } : item,
@@ -146,7 +134,7 @@ export function useToggleWishlist() {
       if (!wished) {
         queryClient.setQueriesData<
           InfiniteData<SliceResponseWishlistItemResponse>
-        >({ queryKey: ["wishlist"] }, (old) =>
+        >({ queryKey: wishlistKey }, (old) =>
           old
             ? {
                 ...old,
@@ -163,7 +151,7 @@ export function useToggleWishlist() {
         // 캘린더: 월별 배열에서 바로 빼 날짜 카드와 바텀 시트에서 즉시 사라지게
         // 한다. 추가는 캘린더에 동선이 없어 다루지 않는다.
         queryClient.setQueriesData<WishlistCalendarResponse[]>(
-          { queryKey: ["calendar"] },
+          { queryKey: calendarKey },
           (old) => old?.filter((item) => item.performanceId !== performanceId),
         );
       }
@@ -186,16 +174,21 @@ export function useToggleWishlist() {
 
     onSettled: (_data, _error, { performanceId }) => {
       // 성공·실패와 무관하게 서버 기준으로 다시 맞춘다.
-      void queryClient.invalidateQueries({
-        queryKey: ["detail", String(performanceId)],
-      });
-      void queryClient.invalidateQueries({ queryKey: ["wishlist"] });
-      // 캘린더(GET /api/wishlists/calendar). 월별 키 ["calendar", month] 전체가
-      // 이 프리픽스에 걸려 보고 있지 않은 달까지 함께 갱신된다.
-      void queryClient.invalidateQueries({ queryKey: ["calendar"] });
-      void queryClient.invalidateQueries({
-        predicate: ({ queryKey }) => isTheatrePerformancesKey(queryKey),
-      });
+      // 보고 있지 않은 화면의 쿼리는 표시만 해 두었다가 그 화면에 들어갈 때 조회한다.
+      const affectedKeys = [
+        queryKeys.detail.byId(performanceId),
+        queryKeys.theatrePerformances.all(),
+        queryKeys.wishlist.all(),
+        // 월별 키 전체가 걸려 보고 있지 않은 달까지 함께 갱신된다.
+        queryKeys.calendar.all(),
+        queryKeys.home.liked(),
+        // 찜 개수로 매기는 순위라 내 찜에도 바뀔 수 있다.
+        queryKeys.home.popularRanking(),
+      ];
+
+      for (const queryKey of affectedKeys) {
+        void queryClient.invalidateQueries({ queryKey });
+      }
     },
   });
 

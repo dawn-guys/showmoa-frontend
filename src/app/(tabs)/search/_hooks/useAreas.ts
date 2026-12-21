@@ -1,6 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import type { AreaResponse } from "@/app/(tabs)/_types";
+import { STALE_TIME } from "@/shared/constants/stale-time";
 import { apiFetch } from "@/shared/lib/api";
+import { queryKeys } from "@/shared/lib/query-keys";
 
 /**
  * 지역 필터 드로워에 쓸 시/도 · 구/군 목록을 조회한다(인증 불필요).
@@ -10,9 +12,10 @@ import { apiFetch } from "@/shared/lib/api";
  */
 export function useAreas(enabled: boolean) {
   return useQuery({
-    queryKey: ["search", "areas"],
+    queryKey: queryKeys.search.areas(),
     queryFn: ({ signal }) =>
       apiFetch<AreaResponse[]>("/api/performances/areas", { signal }),
     enabled,
+    staleTime: STALE_TIME.areas,
   });
 }

@@ -3,7 +3,9 @@ import type {
   PagePerformanceListResponse,
   PerformanceListResponse,
 } from "@/app/(tabs)/_types";
+import { STALE_TIME } from "@/shared/constants/stale-time";
 import { apiFetch } from "@/shared/lib/api";
+import { queryKeys } from "@/shared/lib/query-keys";
 
 /**
  * 무작위로 뽑을 후보를 받아올 개수.
@@ -38,12 +40,13 @@ function pickFeatured(
  */
 export function useFeaturedPerformance() {
   return useQuery({
-    queryKey: ["home", "featured"],
+    queryKey: queryKeys.home.featured(),
     queryFn: ({ signal }) =>
       apiFetch<PagePerformanceListResponse>("/api/performances", {
         searchParams: { page: 0, size: CANDIDATE_SIZE },
         signal,
       }),
     select: pickFeatured,
+    staleTime: STALE_TIME.performanceList,
   });
 }

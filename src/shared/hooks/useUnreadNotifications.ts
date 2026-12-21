@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { queryKeys } from "@/shared/lib/query-keys";
 import { MOCK_UNREAD_NOTIFICATION_COUNT } from "@/shared/mocks/notification";
 
 interface UseUnreadNotificationsOptions {
@@ -13,7 +14,7 @@ export function useUnreadNotifications({
   enabled = true,
 }: UseUnreadNotificationsOptions = {}) {
   const { data: unreadCount = 0 } = useQuery({
-    queryKey: ["notifications", "unread"],
+    queryKey: queryKeys.notifications.unread(),
     enabled,
     // MOCK: Phase 2에서 queryFn를 실제 알림 개수 요청으로 교체한다.
     queryFn: async () => {
