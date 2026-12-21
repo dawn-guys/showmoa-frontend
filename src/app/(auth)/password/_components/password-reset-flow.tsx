@@ -37,6 +37,25 @@ interface PasswordResetFlowProps {
 }
 
 /**
+ * 비밀번호 재설정 화면. 퍼널이 URL(?step=)에 달려 있어 경계에 넣고, 정적
+ * HTML에는 어느 단계에서나 같은 앱바만 넣는다.
+ */
+export function PasswordResetFlow(props: PasswordResetFlowProps) {
+  return (
+    <React.Suspense
+      fallback={
+        <div className="flex min-h-dvh flex-col pb-safe">
+          <AppBar title={props.title} />
+          <main className="flex flex-1 flex-col" />
+        </div>
+      }
+    >
+      <PasswordResetFunnel {...props} />
+    </React.Suspense>
+  );
+}
+
+/**
  * 비밀번호 재설정 공통 플로우 호스트. 이메일 인증 → 새 비밀번호 설정의 2단계를
  * ?step= 값에 따라 전환한다. 비밀번호 찾기(/password/find)와
  * 비밀번호 변경(/password/update)이 그대로 재사용한다.
@@ -51,7 +70,7 @@ interface PasswordResetFlowProps {
  * 담기는 것은 단계 이름뿐이라, ?step=password로 직접 들어오거나 새로고침하면
  * 이메일 인증부터 다시 받는다(fixedEmail이 있어도 마찬가지다).
  */
-export function PasswordResetFlow({
+function PasswordResetFunnel({
   title,
   fixedEmail,
   onReset,

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import {
   parseAsNativeArrayOf,
@@ -31,6 +31,61 @@ const MAX_GENRES = 2;
 /** 헤더↔검색창 전환에 쓰는 부드러운 전환(검색창과 동일 값). */
 const TRANSITION = { duration: 0.3, ease: [0.22, 1, 0.36, 1] } as const;
 
+const mainClassName =
+  "relative z-10 flex flex-col gap-4 bg-background px-4 pt-5 pb-safe-nav";
+
+// 검색창(검색 모드에서는 적용된 필터 칩까지)은 결과를 아래로 스크롤해도 화면
+// 상단에 붙어 있게 한다. main의 위 여백(pt-5)과 아래 간격 일부(pb-3)를 배경으로
+// 덮어, 붙었을 때 결과가 위·아래로 비치지 않게 하고 원래 간격은 음수 마진으로 유지한다.
+const stickyBarClassName =
+  "sticky top-0 z-10 -mx-4 -mt-5 -mb-3 flex flex-col gap-4 bg-background px-4 pt-5 pb-3";
+
+const noop = () => {};
+
+/**
+ * 검색 화면. 본문 전체가 URL의 검색 조건에 달려 있어 통째로 경계에 넣고,
+ * 정적 HTML에는 조건이 없는 첫 화면을 넣는다.
+ */
+export function SearchScreen() {
+  return (
+    <Suspense fallback={<SearchFallback />}>
+      <SearchContent />
+    </Suspense>
+  );
+}
+
+/**
+ * 정적 HTML에 들어가는 검색 첫 화면. 곧 실제 화면으로 바뀌며 입력값이 사라지므로
+ * inert로 조작을 막는다.
+ */
+function SearchFallback() {
+  return (
+    <div className="relative">
+      <Header />
+      <main className={mainClassName}>
+        <h1 className="sr-only">공연 검색</h1>
+        <div inert className={stickyBarClassName}>
+          <SearchBar
+            active={false}
+            onActivate={noop}
+            onDeactivate={noop}
+            value=""
+            onChange={noop}
+            onSubmit={noop}
+          />
+        </div>
+        <div inert>
+          <SearchFilterBar
+            chipLabels={[]}
+            onOpenGenre={noop}
+            onOpenRegion={noop}
+          />
+        </div>
+      </main>
+    </div>
+  );
+}
+
 /**
  * 검색 화면 본문. 검색창에 포커스가 들어가면 헤더가 사라지고 검색창이
  * 그 자리로 올라오는 검색 모드로 전환된다(뒤로가기 화살표로 복귀).
@@ -38,7 +93,7 @@ const TRANSITION = { duration: 0.3, ease: [0.22, 1, 0.36, 1] } as const;
  * 칩으로 노출한다. 인풋 값이 바뀔 때마다 디바운스로 확정된 검색어와 장르·지역
  * 필터를 공연 검색 API에 보내 결과 목록으로 보여준다.
  */
-export function SearchScreen() {
+function SearchContent() {
   // 검색 조건(확정된 검색어·장르·지역)은 URL에 저장한다. 상세로 갔다가 뒤로
   // 돌아오거나 새로고침해도 조건이 남고, 같은 조건이라 결과도 React Query
   // 캐시에서 그대로 복원된다. 검색 API와 같은 이름의 키로 싣고
@@ -136,14 +191,10 @@ export function SearchScreen() {
         )}
       </AnimatePresence>
 
-      <main className="relative z-10 flex flex-col gap-4 bg-background px-4 pt-5 pb-safe-nav">
+      <main className={mainClassName}>
         {/* 화면의 대표 제목. 디자인상 노출되지 않아 보조기기 전용으로 둔다. */}
         <h1 className="sr-only">공연 검색</h1>
-        {/* 검색창(검색 모드에서는 적용된 필터 칩까지)은 결과를 아래로 스크롤해도
-            화면 상단에 붙어 있게 한다. main의 위 여백(pt-5)과 아래 간격 일부(pb-3)를
-            배경으로 덮어, 붙었을 때 결과가 위·아래로 비치지 않게 하고 원래 간격은
-            음수 마진으로 유지한다. */}
-        <div className="sticky top-0 z-10 -mx-4 -mt-5 -mb-3 flex flex-col gap-4 bg-background px-4 pt-5 pb-3">
+        <div className={stickyBarClassName}>
           <SearchBar
             active={active}
             onActivate={() => setActive(true)}

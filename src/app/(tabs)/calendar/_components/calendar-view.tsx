@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import { format, parseISO, setMonth } from "date-fns";
 import { ko } from "date-fns/locale";
 import { parseAsString, useQueryState } from "nuqs";
@@ -11,6 +11,7 @@ import {
 } from "@/shared/hooks/useOverlayFlag";
 import { GuestGate } from "@/shared/components/guest-gate";
 import { AnimatedToast } from "@/shared/components/toast";
+import { Skeleton } from "@/shared/components/ui/skeleton";
 import {
   useToggleWishlist,
   WISHLIST_ERROR_MESSAGE,
@@ -38,6 +39,22 @@ const CONTENT_HEIGHT =
 
 /** 찜 해제 실패 토스트가 떠 있는 시간(ms). 찜 목록·상세와 같은 길이로 맞춘다. */
 const TOAST_DURATION_MS = 2500;
+
+/**
+ * 정적 HTML에 들어가는 캘린더 로딩 화면. 빌드 시점의 날짜가 HTML에 굳지 않도록
+ * 날짜 문구 자리는 스켈레톤으로 두고 오늘 요일도 강조하지 않는다.
+ */
+function CalendarFallback() {
+  return (
+    <div className={`flex flex-col gap-4 px-4 pt-2 pb-4 ${CONTENT_HEIGHT}`}>
+      <h1 className="sr-only">공연 캘린더</h1>
+      {/* 제목 바(text-h1) 한 줄 높이 */}
+      <Skeleton className="h-7 w-44" aria-hidden />
+      <WeekdayHeader />
+      <CalendarSkeleton />
+    </div>
+  );
+}
 
 /** 로그인 캘린더 본문. 월간/주간 전환, 월 선택, 날짜별 공연 시트를 다룬다. */
 function CalendarLoggedIn() {
@@ -217,5 +234,9 @@ export function CalendarView() {
     );
   }
 
-  return <CalendarLoggedIn />;
+  return (
+    <Suspense fallback={<CalendarFallback />}>
+      <CalendarLoggedIn />
+    </Suspense>
+  );
 }
