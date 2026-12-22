@@ -22,6 +22,11 @@ interface PerformanceLinkProps extends Omit<
   performanceId: number | string;
   /** 상세 응답을 기다리는 동안 상세 화면에 먼저 보여줄 값 */
   preview?: PerformancePreview;
+  /**
+   * 링크를 눌렀을 때 이동과 함께 할 일(예: 알림 읽음 처리). onClick을 그대로
+   * 열지 않는 이유는 위 미리 받기를 덮어쓰거나 이동을 막지 못하게 하려는 것이다.
+   */
+  onOpen?: () => void;
 }
 
 /**
@@ -36,6 +41,7 @@ interface PerformanceLinkProps extends Omit<
 export function PerformanceLink({
   performanceId,
   preview,
+  onOpen,
   ...props
 }: PerformanceLinkProps) {
   const queryClient = useQueryClient();
@@ -64,6 +70,7 @@ export function PerformanceLink({
         }
         // 짧게 눌렀거나 키보드로 연 경우. 이미 요청했으면 다시 보내지 않는다.
         prefetchDetail();
+        onOpen?.();
       }}
     />
   );
