@@ -27,8 +27,11 @@ import {
   buildVenueMarkerContent,
   clusterMarkerAnchor,
   DEFAULT_CENTER,
+  DEFAULT_ZOOM,
   toBoundsParams,
+  toCamera,
   toViewState,
+  type MapCamera,
   venueMarkerAnchor,
 } from "@/app/(tabs)/map/_lib/naver-map";
 import { NaverMapScript } from "@/app/(tabs)/map/_components/naver-map-script";
@@ -110,15 +113,23 @@ interface MapViewProps {
    */
   onBoundsChange: (bounds: TheatreBoundsParams) => void;
   /**
+   * 지도 중심과 줌을 알린다. 지도 생성 직후 한 번, 이후에는 idle 시점마다 호출된다.
+   * 생성 직후에도 알려야 지도를 움직이기 전에 다른 화면으로 가도 돌아올 위치가 남는다.
+   */
+  onCameraChange: (camera: MapCamera) => void;
+  /**
    * 현재 위치 버튼 클릭. 권한 확인·안내 모달·시트 처리는 부모가 오케스트레이션하므로
    * 실제 이동은 부모가 ref의 locate()로 수행한다(버튼은 요청만 알린다).
    */
   onLocate: () => void;
   /**
-   * 지도 생성 시 중심 좌표. 디테일 딥링크(?lat=&lng=)로 들어오면 공연장 좌표를
-   * 넘긴다. 없으면 기본 중심(혜화역)을 쓴다. 생성 시점에 한 번만 읽는다.
+   * 지도 생성 시 중심 좌표. 공연 상세의 공연장 위치 링크(?lat=&lng=)로 들어오면
+   * 공연장 좌표를, 다른 화면에 갔다가 돌아오면 보던 지도 중심을 넘긴다. 없으면
+   * 기본 중심(혜화역)을 쓴다. 생성 시점에 한 번만 읽는다.
    */
   initialCenter?: { lat: number; lng: number } | null;
+  /** 지도 생성 시 줌. 없으면 기본 줌을 쓴다. 생성 시점에 한 번만 읽는다. */
+  initialZoom?: number | null;
 }
 
 /**
@@ -135,8 +146,10 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     onSelectTheatre,
     onStatusChange,
     onBoundsChange,
+    onCameraChange,
     onLocate,
     initialCenter,
+    initialZoom,
   },
   ref,
 ) {
@@ -159,12 +172,15 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
   const onSelectRef = useRef(onSelectTheatre);
   const onStatusRef = useRef(onStatusChange);
   const onBoundsRef = useRef(onBoundsChange);
-  // 생성 시점에만 쓰는 초기 중심(이후 바뀌어도 지도를 다시 만들지 않는다).
+  const onCameraRef = useRef(onCameraChange);
+  // 생성 시점에만 쓰는 초기 중심·줌(이후 바뀌어도 지도를 다시 만들지 않는다).
   const initialCenterRef = useRef(initialCenter ?? DEFAULT_CENTER);
+  const initialZoomRef = useRef(initialZoom ?? DEFAULT_ZOOM);
   useEffect(() => {
     onSelectRef.current = onSelectTheatre;
     onStatusRef.current = onStatusChange;
     onBoundsRef.current = onBoundsChange;
+    onCameraRef.current = onCameraChange;
   });
 
   // 인증 실패 전역 콜백 등록.
@@ -186,7 +202,7 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     );
     const map = new naver.maps.Map(
       containerRef.current,
-      buildMapOptions(center),
+      buildMapOptions(center, initialZoomRef.current),
     );
     mapRef.current = map;
     setMapCreated(true);
@@ -197,11 +213,13 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     // 생성 직후의 뷰포트(초기 중심·줌)를 바로 알린다. 위치 동의를 거부해도
     // 기본 중심좌표 기준으로 첫 호출이 나간다.
     onBoundsRef.current(toBoundsParams(map));
+    onCameraRef.current(toCamera(map));
     setView(toViewState(map));
 
     // 이후 재조회는 이동·줌이 멈춘 뒤에만 한다(드래그 중 연속 호출 방지).
     const idleListener = naver.maps.Event.addListener(map, "idle", () => {
       onBoundsRef.current(toBoundsParams(map));
+      onCameraRef.current(toCamera(map));
       setView(toViewState(map));
     });
 

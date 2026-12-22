@@ -43,10 +43,11 @@ export function buildMapScriptUrl(clientId: string): string {
 /** 커스텀 스타일이 설정된 경우에만 gl/customStyleId 옵션을 얹은 지도 옵션을 만든다. */
 export function buildMapOptions(
   center: naver.maps.LatLng,
+  zoom: number = DEFAULT_ZOOM,
 ): naver.maps.MapOptions {
   const options: naver.maps.MapOptions = {
     center,
-    zoom: DEFAULT_ZOOM,
+    zoom,
     minZoom: MIN_ZOOM,
     // 포트폴리오용: 네이버 저작권·로고·스케일바 컨트롤을 숨긴다.
     // (실서비스 배포 시에는 약관상 다시 노출해야 함)
@@ -113,16 +114,6 @@ export function buildUserMarkerContent(): string {
   return `<div style="position:relative;width:22px;height:22px;"><div style="position:absolute;inset:0;border-radius:9999px;background:var(--primary);opacity:0.25;"></div><div style="position:absolute;top:50%;left:50%;width:12px;height:12px;transform:translate(-50%,-50%);border-radius:9999px;background:var(--primary);border:2px solid #ffffff;box-shadow:0 1px 3px rgba(0,0,0,0.35);"></div></div>`;
 }
 
-/**
- * 지도 뷰포트를 GET /api/theatres 의 조회 파라미터로 변환한다.
- *
- * getBounds()·getCenter()는 좌표계에 따라 PointBounds·Point일 수도 있는 유니온
- * 타입이지만, LatLng로 만든 지도이므로 LatLngBounds·LatLng가 돌아온다. 위경도는
- * 반드시 lat()·lng() 접근자로 읽는다(Point의 x·y로 읽으면 순서가 뒤바뀐다).
- *
- * 중심 좌표를 함께 넘겨 결과가 지도 중심에서 가까운 순으로 오고 nearest가
- * 실제 최근접 극장에 붙게 한다.
- */
 /** 지도 범위와 줌을 마커 묶음 계산의 입력으로 바꾼다. 위경도는 toBoundsParams와 같은 이유로 접근자로 읽는다. */
 export function toViewState(map: naver.maps.Map): MapViewState {
   const bounds = map.getBounds() as naver.maps.LatLngBounds;
@@ -134,6 +125,29 @@ export function toViewState(map: naver.maps.Map): MapViewState {
   };
 }
 
+/** 지도 중심과 줌. 다른 화면에 갔다가 돌아왔을 때 같은 지도를 열려고 URL에 남긴다. */
+export interface MapCamera {
+  lat: number;
+  lng: number;
+  zoom: number;
+}
+
+/** 지도 중심과 줌을 읽는다. 위경도는 toBoundsParams와 같은 이유로 접근자로 읽는다. */
+export function toCamera(map: naver.maps.Map): MapCamera {
+  const center = map.getCenter() as naver.maps.LatLng;
+  return { lat: center.lat(), lng: center.lng(), zoom: map.getZoom() };
+}
+
+/**
+ * 지도 뷰포트를 GET /api/theatres 의 조회 파라미터로 변환한다.
+ *
+ * getBounds()·getCenter()는 좌표계에 따라 PointBounds·Point일 수도 있는 유니온
+ * 타입이지만, LatLng로 만든 지도이므로 LatLngBounds·LatLng가 돌아온다. 위경도는
+ * 반드시 lat()·lng() 접근자로 읽는다(Point의 x·y로 읽으면 순서가 뒤바뀐다).
+ *
+ * 중심 좌표를 함께 넘겨 결과가 지도 중심에서 가까운 순으로 오고 nearest가
+ * 실제 최근접 극장에 붙게 한다.
+ */
 export function toBoundsParams(map: naver.maps.Map): TheatreBoundsParams {
   const bounds = map.getBounds() as naver.maps.LatLngBounds;
   const sw = bounds.getSW();

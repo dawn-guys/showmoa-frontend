@@ -1,7 +1,8 @@
 "use client";
 
 import { Suspense, useEffect, useRef, useState } from "react";
-import { parseAsFloat, useQueryState } from "nuqs";
+import { parseAsFloat, parseAsInteger, useQueryStates } from "nuqs";
+import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { AnimatedToast } from "@/shared/components/toast";
 import { LoadingSpinner } from "@/shared/components/loading-spinner";
 import type {
@@ -9,7 +10,12 @@ import type {
   TheatreMapResponse,
 } from "@/app/(tabs)/map/_types";
 import type { PerformanceResponse } from "@/app/(tabs)/_types";
-import { NAVER_MAP_CLIENT_ID } from "@/app/(tabs)/map/_lib/naver-map";
+import {
+  DEFAULT_ZOOM,
+  NAVER_MAP_CLIENT_ID,
+  type MapCamera,
+} from "@/app/(tabs)/map/_lib/naver-map";
+import { queryKeys } from "@/shared/lib/query-keys";
 import { useTheatres } from "@/app/(tabs)/map/_hooks/useTheatres";
 import { useTheatrePerformances } from "@/app/(tabs)/map/_hooks/useTheatrePerformances";
 import { useTheatreSearch } from "@/app/(tabs)/map/_hooks/useTheatreSearch";
@@ -35,8 +41,40 @@ const EMPTY_THEATRES: TheatreMapResponse[] = [];
 const EMPTY_PERFORMANCES: PerformanceResponse[] = [];
 
 /**
- * 지도 화면. 본문은 URL의 딥링크 좌표로 초기 중심을 정하므로 통째로 경계에 넣고,
- * 정적 HTML에는 첫 로드와 같은 스켈레톤을 넣는다.
+ * 지도 화면 URL 값. 다른 화면에 갔다가 뒤로 돌아오면 보던 지도를 그대로 열도록
+ * 지도 중심(lat·lng)·줌(zoom)·바텀 시트 공연장(theatre)을 남긴다. 공연 상세의
+ * 공연장 위치 링크는 lat·lng만 싣는다(/map?lat=&lng=).
+ * nuqs 기본 history(replace)라 지도를 움직여도 뒤로 가기 기록이 쌓이지 않고,
+ * 줌이 기본값이면 URL에서 빠진다.
+ */
+const mapUrlParsers = {
+  lat: parseAsFloat,
+  lng: parseAsFloat,
+  zoom: parseAsFloat.withDefault(DEFAULT_ZOOM),
+  theatre: parseAsInteger,
+};
+
+/**
+ * 캐시에 남은 지도 극장 목록에서 공연장을 찾는다. 지도를 끌어 옮긴 뒤 상세로
+ * 갔다면 보던 공연장이 돌아온 지도 범위 밖에 있어, 범위 조회 결과만으로는 찾지 못한다.
+ */
+function findCachedTheatre(
+  queryClient: QueryClient,
+  id: number,
+): TheatreMapResponse | null {
+  const lists = queryClient.getQueriesData<TheatreMapResponse[]>({
+    queryKey: queryKeys.theatres.all(),
+  });
+  for (const [, theatres] of lists) {
+    const found = theatres?.find((theatre) => theatre.id === id);
+    if (found) return found;
+  }
+  return null;
+}
+
+/**
+ * 지도 화면. 본문은 URL 좌표(공연장 위치 링크·돌아온 지도)로 초기 중심을 정하므로
+ * 통째로 경계에 넣고, 정적 HTML에는 첫 로드와 같은 스켈레톤을 넣는다.
  */
 export function MapScreen() {
   // 네이버 지도 키가 없으면 지도를 띄울 수 없어 플레이스홀더를 노출한다.
@@ -97,15 +135,28 @@ function MapContent() {
   } = useTheatres(bounds);
   const { searchTheatres, isSearching } = useTheatreSearch();
 
-  // 디테일 화살표 딥링크로 넘어온 공연장 좌표(?lat=&lng=). 둘 다 있을 때만 딥링크로 본다.
-  // 이 좌표를 지도 초기 중심으로 쓰면, 그 범위 조회의 최근접(nearest) 극장이 곧
-  // 그 공연장이라 아래 최초 포커스가 그대로 그 공연장을 잡는다.
-  const [deepLinkLat] = useQueryState("lat", parseAsFloat);
-  const [deepLinkLng] = useQueryState("lng", parseAsFloat);
-  const deepLinkCenter =
-    deepLinkLat !== null && deepLinkLng !== null
-      ? { lat: deepLinkLat, lng: deepLinkLng }
-      : null;
+  // 지도 URL 값(mapUrlParsers). 지도가 멈추거나 바텀 시트 공연장이 바뀔 때마다 고친다.
+  const [mapUrl, setMapUrl] = useQueryStates(mapUrlParsers);
+
+  /**
+   * 들어온 시점의 URL 값. 좌표는 두 경우에 있다(lat·lng가 둘 다 있을 때만 본다).
+   * - 공연 상세의 공연장 위치 링크(?lat=&lng=): 이 좌표를 지도 초기 중심으로 쓰면
+   *   그 범위 조회의 최근접(nearest) 극장이 곧 그 공연장이라, 아래 최초 포커스가
+   *   그대로 그 공연장을 잡는다.
+   * - 다른 화면에 갔다가 뒤로 돌아온 경우: 보던 중심·줌으로 지도를 열고 보던
+   *   공연장(theatre)을 다시 포커스한다.
+   * 어느 쪽이든 위치가 정해져 있으므로 동의 모달을 띄우지 않고 현재 위치로 옮기지
+   * 않는다. 지도를 움직이며 URL을 고쳐도 진입 동작이 바뀌지 않게 처음 값만 쓴다.
+   */
+  const [entry] = useState(() => ({
+    center:
+      mapUrl.lat !== null && mapUrl.lng !== null
+        ? { lat: mapUrl.lat, lng: mapUrl.lng }
+        : null,
+    zoom: mapUrl.zoom,
+    theatreId: mapUrl.theatre,
+  }));
+  const entryCenter = entry.center;
 
   const mapViewRef = useRef<MapViewHandle>(null);
   const [mapStatus, setMapStatus] = useState<MapStatus>("loading");
@@ -118,15 +169,25 @@ function MapContent() {
    * 현재 뷰포트 조회 결과에서 빠져도 시트는 그대로 유지되고, 드래그만으로 다른
    * 극장이 포커스되지도 않는다.
    *
-   * 포커스는 다음 시점에만 바뀐다: ①최초 로드(딥링크 극장 또는 지도 중앙 최근접
-   * 극장) ②마커 클릭·검색(사용자 선택) ③현재 위치로 이동한 뒤(진입 자동·GPS 버튼)
-   * 그 범위의 최근접 극장. 이동한 범위에 공연장이 없으면 null(placeholder)이 된다.
+   * 포커스는 다음 시점에만 바뀐다: ①최초 로드(공연장 위치 링크의 극장, 돌아온
+   * 지도에서 보던 극장 또는 지도 중앙 최근접 극장) ②마커 클릭·검색(사용자 선택)
+   * ③현재 위치로 이동한 뒤(진입 자동·GPS 버튼) 그 범위의 최근접 극장. 이동한
+   * 범위에 공연장이 없으면 null(placeholder)이 된다.
+   *
+   * 뒤로 돌아왔으면 보던 공연장을 캐시에서 먼저 찾아 첫 화면부터 그대로 보여 준다.
    */
+  const queryClient = useQueryClient();
   const [focusedTheatre, setFocusedTheatre] =
-    useState<TheatreMapResponse | null>(null);
+    useState<TheatreMapResponse | null>(() =>
+      entry.theatreId === null
+        ? null
+        : findCachedTheatre(queryClient, entry.theatreId),
+    );
 
-  // 최초 포커스를 한 번만 정하기 위한 플래그.
-  const [didInitialFocus, setDidInitialFocus] = useState(false);
+  // 최초 포커스를 한 번만 정하기 위한 플래그. 돌아온 공연장을 캐시에서 찾았으면 이미 정했다.
+  const [didInitialFocus, setDidInitialFocus] = useState(
+    () => focusedTheatre !== null,
+  );
 
   /**
    * 현재 위치로 이동한 뒤 그 범위 목록으로 포커스를 다시 잡기 위한 단계.
@@ -150,13 +211,13 @@ function MapContent() {
    * 진입 시 현재 위치 이동. 권한이 이미 허용돼 있거나 모달에서 동의하면 요청하며,
    * 위치 조회가 끝날 때까지 스켈레톤을 덮는다. 이동에 성공하면 새 위치의 극장
    * 목록이 올 때까지도 스켈레톤을 유지한다.
-   * 딥링크로 들어오면 초기 위치(공연장 좌표)가 있으므로 현재 위치로 옮기지 않고,
+   * 공연장 위치 링크나 돌아온 지도는 초기 위치가 있으므로 현재 위치로 옮기지 않고,
    * 동의 모달도 띄우지 않는다(아래 LocationConsentModal).
    */
   const [agreed, setAgreed] = useState(false);
   const [entryLocateDone, setEntryLocateDone] = useState(false);
   const [awaitingLocatedList, setAwaitingLocatedList] = useState(false);
-  const wantsEntryLocate = !deepLinkCenter && (isGranted || agreed);
+  const wantsEntryLocate = !entryCenter && (isGranted || agreed);
   const isEntryLocating = isChecking || (wantsEntryLocate && !entryLocateDone);
 
   const theatreList = theatres ?? EMPTY_THEATRES;
@@ -167,14 +228,18 @@ function MapContent() {
   }
 
   // 최초 포커스: 위치 이동이 없거나 실패한 경우를 위해 첫 목록의 최근접 극장
-  // (딥링크면 지도 중심이 공연장 좌표라 그 공연장)으로 1회 포커스한다. 위치 이동이
+  // (공연장 위치 링크면 지도 중심이 공연장 좌표라 그 공연장)으로 1회 포커스한다.
+  // 돌아온 지도라면 보던 공연장이 목록에 있을 때 그 공연장을 잡는다. 위치 이동이
   // 성공하면 아래 이동 포커스가 그 범위 최근접으로 다시 잡는다(진입 자동 이동은
   // 스켈레톤이 덮는 동안 교체). effect가 아니라 렌더 중 상태 조정이라 추가 커밋
   // 없이 곧바로 반영된다.
   if (!didInitialFocus && theatreList.length > 0) {
     setDidInitialFocus(true);
     setFocusedTheatre(
-      theatreList.find((theatre) => theatre.nearest) ?? theatreList[0] ?? null,
+      theatreList.find((theatre) => theatre.id === entry.theatreId) ??
+        theatreList.find((theatre) => theatre.nearest) ??
+        theatreList[0] ??
+        null,
     );
   }
 
@@ -192,6 +257,21 @@ function MapContent() {
 
   const { data: performances, isLoading: performancesLoading } =
     useTheatrePerformances(focusedTheatreId);
+
+  // 바텀 시트 공연장을 URL에 남긴다. 최초 포커스를 정하기 전에는 들어온 값을
+  // 지우지 않도록 기다린다.
+  useEffect(() => {
+    if (!didInitialFocus) return;
+    void setMapUrl({ theatre: focusedTheatreId });
+  }, [didInitialFocus, focusedTheatreId, setMapUrl]);
+
+  // 지도가 멈출 때마다 보던 중심·줌을 URL에 남긴다(돌아왔을 때 다시 열 값).
+  // 좌표는 반올림하지 않는다. 중심·줌이 그대로여야 지도 범위도 같아져 극장 목록을
+  // 캐시에서 바로 다시 쓴다. 반올림하면 범위가 조금 달라져 다시 조회하고, 그동안
+  // 스켈레톤이 지도를 덮는다.
+  const handleCameraChange = (camera: MapCamera) => {
+    void setMapUrl(camera);
+  };
 
   // 지도가 준비되면 진입 시 현재 위치 이동을 한 번 수행한다. 스켈레톤이 덮고
   // 있으므로 애니메이션 없이 바로 옮긴다. 실패(거부·시간 초과 등)하면 기본 중심을 유지한다.
@@ -345,8 +425,10 @@ function MapContent() {
         onSelectTheatre={handleSelectTheatre}
         onStatusChange={setMapStatus}
         onBoundsChange={setBounds}
+        onCameraChange={handleCameraChange}
         onLocate={handleLocate}
-        initialCenter={deepLinkCenter}
+        initialCenter={entryCenter}
+        initialZoom={entry.zoom}
       />
 
       {/* 첫 로드·검색 중에는 스켈레톤을 지도 위에 얹는다. */}
@@ -402,8 +484,8 @@ function MapContent() {
 
       {/* 위치 권한 미결정(또는 확인 불가) 시 위치 정보 동의 모달 */}
       <LocationConsentModal
-        // 딥링크 진입은 초기 위치가 정해져 있어 위치 동의를 묻지 않는다.
-        open={shouldPrompt && !deepLinkCenter}
+        // 공연장 위치 링크·돌아온 지도는 초기 위치가 정해져 있어 위치 동의를 묻지 않는다.
+        open={shouldPrompt && !entryCenter}
         onAgree={handleAgree}
         onDecline={handleDecline}
       />

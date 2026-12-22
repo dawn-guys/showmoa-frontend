@@ -55,6 +55,7 @@ export const queryKeys = {
     month: (month: string) => ["calendar", month] as const,
   },
   theatres: {
+    all: () => ["theatres"] as const,
     /** 지도 마커. 지도 범위마다 따로 캐시한다. */
     inBounds: (bounds: TheatreBoundsParams | null) =>
       ["theatres", bounds] as const,
