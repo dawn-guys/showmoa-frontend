@@ -1,15 +1,19 @@
 import { useQuery } from "@tanstack/react-query";
+import { apiFetch } from "@/shared/lib/api";
 import { queryKeys } from "@/shared/lib/query-keys";
-import { MOCK_NOTIFICATIONS } from "@/shared/mocks/notification";
+import type { AppNotification } from "../_types";
 
-/** 알림함 목록을 조회한다. 로딩 동안 스켈레톤을 노출하도록 인위적 지연을 둔다. */
+/**
+ * GET /api/notifications 로 알림함 목록을 조회한다.
+ *
+ * 페이지네이션 없이 최근 90일 알림을 최신순으로 한 번에 받는다(최대 200개).
+ * 날짜별 묶음과 정렬은 group-notifications.ts가 맡는다.
+ * 알림함은 로그인 전용 화면(proxy.ts)이라 로그인 여부로 끄지 않는다.
+ */
 export function useNotifications() {
   return useQuery({
     queryKey: queryKeys.notifications.list(),
-    // MOCK: Phase 2에서 queryFn를 실제 알림 목록 요청으로 교체한다.
-    queryFn: async () => {
-      await new Promise((resolve) => setTimeout(resolve, 600));
-      return MOCK_NOTIFICATIONS;
-    },
+    queryFn: ({ signal }) =>
+      apiFetch<AppNotification[]>("/api/notifications", { signal }),
   });
 }

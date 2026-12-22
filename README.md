@@ -169,7 +169,7 @@ showmoa-frontend/
 │   │   ├── api/              # Route Handler(BFF): 백엔드 프록시, 로그인·로그아웃, 소셜 로그인 시작
 │   │   ├── oauth/callback/   # 소셜 로그인 콜백 (1회용 code를 토큰으로 교환)
 │   │   ├── setting/          # 설정·회원 탈퇴
-│   │   ├── notification/     # 알림함 (알림 API 연동 전, 목업 데이터)
+│   │   ├── notification/     # 알림함
 │   │   └── manifest.ts       # PWA manifest
 │   ├── shared/               # 여러 화면이 쓰는 컴포넌트·훅·API 클라이언트·쿼리 키·타입
 │   └── proxy.ts              # 로그인이 필요한 화면 가드

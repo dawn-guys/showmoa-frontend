@@ -22,7 +22,7 @@ export type QueryParams = Record<
 >;
 
 interface ApiRequestInit {
-  method?: "GET" | "POST" | "PATCH" | "DELETE";
+  method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   searchParams?: QueryParams;
   /** JSON으로 직렬화해 보낼 요청 바디 */
   body?: unknown;
