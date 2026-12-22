@@ -45,10 +45,10 @@
     <tr><th>이름</th><th>역할</th><th>담당</th></tr>
   </thead>
   <tbody>
-    <tr><td nowrap><a href="https://github.com/lakesole">곽다윗</a></td><td nowrap>PO</td><td>요구사항 정의, 우선순위, 의사결정 기록, 공연·예술 도메인 지식, 지도 기반 탐색 API</td></tr>
-    <tr><td nowrap><a href="https://github.com/isle-blu">양덕관</a></td><td nowrap>CTO</td><td>API 설계, KOPIS 데이터 수집·동기화, 실행 환경·설정, 서버 배포·운영, 모니터링·성능 측정</td></tr>
-    <tr><td nowrap><a href="https://github.com/JUNHORANG">이준호</a></td><td nowrap>프론트엔드·디자인·백엔드</td><td>UI/UX 설계, 프론트엔드, 디자인, 찜·캘린더 API</td></tr>
-    <tr><td nowrap><a href="https://github.com/jangabc3">장준영</a></td><td nowrap>백엔드·QA</td><td>공연 검색·조회 API, 회원 관리·인증, UI/UX와 품질 확인, 테스트</td></tr>
+    <tr><td nowrap><a href="https://github.com/lakesole">곽다윗</a></td><td nowrap>PO·백엔드</td><td>요구사항 정의, 우선순위, 의사결정 기록, 공연·예술 도메인 지식, 지도 기반 탐색 API</td></tr>
+    <tr><td nowrap><a href="https://github.com/isle-blu">양덕관</a></td><td nowrap>CTO·백엔드</td><td>API 설계, KOPIS 데이터 수집·동기화, 실행 환경·설정, 서버 배포·운영, 모니터링·성능 측정</td></tr>
+    <tr><td nowrap><a href="https://github.com/JUNHORANG">이준호</a></td><td nowrap>Design·풀스택</td><td>UI/UX 설계, 프론트엔드, 디자인, 찜·캘린더 API</td></tr>
+    <tr><td nowrap><a href="https://github.com/jangabc3">장준영</a></td><td nowrap>QA·백엔드</td><td>공연 검색·조회 API, 회원 관리·인증, UI/UX와 품질 확인, 테스트</td></tr>
   </tbody>
 </table>
 
