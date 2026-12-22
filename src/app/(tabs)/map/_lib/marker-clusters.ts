@@ -16,11 +16,12 @@ import type { TheatreMapResponse } from "@/app/(tabs)/map/_types";
  */
 
 /**
- * 이 거리(화면 px) 안의 마커를 묶는다. 실제 공연장 데이터로 44·52·60·70을 재서
- * 정했다(docs/phase3-todo.md 지도 마커 클러스터링). 60에서 서로 닿는 마커가
- * 평균 9%로 줄고, 넓힐수록 공연장 핀이 거의 다 묶음 안으로 사라진다.
+ * 이 거리(화면 px) 안의 마커를 묶는다. 실제 공연장 데이터로 44~120을 재서
+ * 정했다(docs/phase3-todo.md 지도 마커 클러스터링). 60에서는 2~3개짜리 작은
+ * 묶음이 많아 잘게 쪼개져 보였다. 80은 묶음이 줄면서 서로 닿는 마커도 더 줄고,
+ * 120부터는 묶음 원이 커져 다시 겹친다.
  */
-export const CLUSTER_RADIUS = 60;
+export const CLUSTER_RADIUS = 80;
 
 /**
  * 네이버 지도의 줌 0은 세계를 256px 한 장으로 그린다. supercluster의 기본값(512)을
