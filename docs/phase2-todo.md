@@ -8,9 +8,6 @@
 
 | 위치 | 내용 | 막힌 이유 |
 | --- | --- | --- |
-| `src/shared/mocks/notification.ts` | 안 읽은 알림 개수, 알림 목록 | 알림 API 계약 없음 |
-| `src/shared/hooks/useUnreadNotifications.ts` | queryFn이 목업 개수 반환 | 위와 같음 |
-| `src/app/notification/_hooks/useNotifications.ts` | queryFn이 목업 목록 반환 | 위와 같음 |
 | `src/shared/mocks/detail.ts` + `detail/[id]/_hooks/useBlockedDetailFields.ts` | 지번 주소·건물명 | 계약(PerformanceResponse/TheatreInfo)에 없음, 오너 결정 대기 |
 | `detail/[id]/_components/venue-section.tsx` | 위 두 값을 props로 받음 | 위와 같음 |
 
@@ -88,14 +85,15 @@
 - [x] 지도 공연장 `GET /api/theatres`, 검색 `/api/theatres/search`, 공연장별 공연 `/api/theatres/{id}/performances`
 - [ ] 상세 지번 주소·건물명 — 오너 결정: (a) 백엔드 계약에 추가 → MOCK 교체, (b) 화면에서 제거 → `mocks/detail.ts`·`useBlockedDetailFields` 삭제
 
-## 7. 알림 (계약 대기 — 2026-12-20 기준 백엔드에 알림 API 없음)
+## 7. 알림 (2026-12-22 백엔드 알림 API 머지 후 #104에서 연동)
 
-- [ ] 백엔드와 알림 API 계약 확정 (목록, 안 읽은 개수, 읽음 처리)
-- [ ] `useUnreadNotifications` queryFn 실제 요청으로 교체
-- [ ] `useNotifications` queryFn 실제 요청으로 교체 — 날짜별 그룹(오늘 / {N}일 전)·최신순은 `group-notifications.ts` 그대로 사용
-- [ ] 알림 클릭 시 읽음 처리 요청 + 비활성 색상 반영(낙관적 업데이트)
-- [ ] 교체 후 `src/shared/mocks/notification.ts` 삭제
-- [ ] 계약이 Phase 2 안에 안 나오면 알림 탭을 숨길지, Phase 3로 넘길지 결정
+- [x] 백엔드와 알림 API 계약 확정 (목록, 안 읽은 개수, 읽음 처리) — 계약 원문: 백엔드 `docs/notification-plan.md`의 `프론트와 맞출 것`
+- [x] `useUnreadNotifications` queryFn 실제 요청으로 교체 — `GET /api/notifications/unread-count`
+- [x] `useNotifications` queryFn 실제 요청으로 교체 — `GET /api/notifications`. 날짜별 그룹(오늘 / {N}일 전)·최신순은 `group-notifications.ts` 그대로 사용
+- [x] 알림 클릭 시 읽음 처리 요청 + 비활성 색상 반영(낙관적 업데이트) — `PATCH /api/notifications/{id}/read`. 전체 읽음(`read-all`)은 쓰지 않는다
+- [x] 교체 후 `src/shared/mocks/notification.ts` 삭제
+- [x] 계약이 Phase 2 안에 안 나오면 알림 탭을 숨길지, Phase 3로 넘길지 결정 — Phase 3(#104)에서 연동했다
+- 알림 설정 화면(`GET`/`PUT /api/notification-settings`)은 만들지 않았다. 알림함은 들어가야 보이는 화면이라 끌 이유가 적고, 웹 푸시(#105)를 붙일 때 다시 정한다. 프록시의 `PUT`은 #104에서 추가했다
 
 ## Phase 2 완료 조건 (제안)
 
