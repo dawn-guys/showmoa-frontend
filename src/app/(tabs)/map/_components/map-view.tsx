@@ -6,6 +6,7 @@ import {
   useCallback,
   useEffect,
   useImperativeHandle,
+  useMemo,
   useRef,
   useState,
 } from "react";
@@ -15,11 +16,19 @@ import type {
   TheatreMapResponse,
 } from "@/app/(tabs)/map/_types";
 import {
+  createTheatreClusters,
+  type MapMarkerItem,
+  type MapViewState,
+} from "@/app/(tabs)/map/_lib/marker-clusters";
+import {
+  buildClusterMarkerContent,
   buildMapOptions,
   buildUserMarkerContent,
   buildVenueMarkerContent,
+  clusterMarkerAnchor,
   DEFAULT_CENTER,
   toBoundsParams,
+  toViewState,
   venueMarkerAnchor,
 } from "@/app/(tabs)/map/_lib/naver-map";
 import { NaverMapScript } from "@/app/(tabs)/map/_components/naver-map-script";
@@ -40,6 +49,38 @@ const GEOLOCATION_OPTIONS: PositionOptions = {
   timeout: 10_000,
   maximumAge: 60_000,
 };
+
+/** 그려 둔 마커와, 그 마커를 만든 항목. 같은 key면 새로 만들지 않고 고쳐 쓴다. */
+interface MarkerEntry {
+  marker: naver.maps.Marker;
+  listener: naver.maps.MapEventListener;
+  item: MapMarkerItem;
+}
+
+/** 묶음은 핀 위에, 선택한 공연장은 모든 마커 위에 그린다. */
+const Z_INDEX = { pin: 1, cluster: 10, selected: 100 } as const;
+
+/** 마커 하나의 모양·위치. 바뀐 값만 마커에 다시 넣는다. */
+function markerView(item: MapMarkerItem) {
+  if (item.kind === "cluster") {
+    return {
+      content: buildClusterMarkerContent(item.count),
+      anchor: clusterMarkerAnchor(item.count),
+      lat: item.lat,
+      lng: item.lng,
+      zIndex: Z_INDEX.cluster,
+    };
+  }
+  const anchor = venueMarkerAnchor(item.selected);
+  return {
+    content: buildVenueMarkerContent(item.theatre.name, item.selected),
+    // 겹친 핀을 벌릴 때는 좌표는 두고 그리는 자리만 옮긴다.
+    anchor: { x: anchor.x - item.offset.x, y: anchor.y - item.offset.y },
+    lat: item.theatre.latitude,
+    lng: item.theatre.longitude,
+    zIndex: item.selected ? Z_INDEX.selected : Z_INDEX.pin,
+  };
+}
 
 /** 지도 로딩 상태. */
 export type MapStatus = "loading" | "ready" | "error";
@@ -83,6 +124,9 @@ interface MapViewProps {
 /**
  * 네이버 지도 캔버스. 스크립트를 로드해 지도를 만들고, 극장 마커와
  * 사용자 위치 마커를 관리한다. 부모는 ref로 locate()/panToTheatre()를 호출한다.
+ *
+ * 가까운 극장 마커는 묶음 마커 하나로 묶는다(marker-clusters.ts). 묶음은 지도
+ * 이동·줌이 멈춘 뒤(idle) 다시 계산한다.
  */
 export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
   {
@@ -98,7 +142,7 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
 ) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<naver.maps.Map | null>(null);
-  const markersRef = useRef<Map<number, naver.maps.Marker>>(new Map());
+  const markersRef = useRef<Map<string, MarkerEntry>>(new Map());
   const userMarkerRef = useRef<naver.maps.Marker | null>(null);
 
   // 재진입 시 SDK가 이미 로드돼 있으면 즉시 준비 완료로 본다(파생값은 렌더에서 계산).
@@ -107,19 +151,20 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     () => typeof naver !== "undefined" && !!naver.maps,
   );
   const [mapCreated, setMapCreated] = useState(false);
+  // 묶음 계산에 쓰는 지도 범위·줌과 지도의 최대 줌. 지도를 만든 뒤에 채운다.
+  const [view, setView] = useState<MapViewState | null>(null);
+  const [maxZoom, setMaxZoom] = useState<number | null>(null);
 
   // 리스너·마커 초기 상태에서 최신 값을 참조하기 위한 ref들.
   const onSelectRef = useRef(onSelectTheatre);
   const onStatusRef = useRef(onStatusChange);
   const onBoundsRef = useRef(onBoundsChange);
-  const selectedRef = useRef(selectedTheatreId);
   // 생성 시점에만 쓰는 초기 중심(이후 바뀌어도 지도를 다시 만들지 않는다).
   const initialCenterRef = useRef(initialCenter ?? DEFAULT_CENTER);
   useEffect(() => {
     onSelectRef.current = onSelectTheatre;
     onStatusRef.current = onStatusChange;
     onBoundsRef.current = onBoundsChange;
-    selectedRef.current = selectedTheatreId;
   });
 
   // 인증 실패 전역 콜백 등록.
@@ -145,23 +190,29 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     );
     mapRef.current = map;
     setMapCreated(true);
+    setMaxZoom(map.getMaxZoom());
     onStatusRef.current("ready");
 
     // 첫 조회용 범위. 극장 목록 조회에 bounds가 필수라 idle을 기다리지 않고
     // 생성 직후의 뷰포트(초기 중심·줌)를 바로 알린다. 위치 동의를 거부해도
     // 기본 중심좌표 기준으로 첫 호출이 나간다.
     onBoundsRef.current(toBoundsParams(map));
+    setView(toViewState(map));
 
     // 이후 재조회는 이동·줌이 멈춘 뒤에만 한다(드래그 중 연속 호출 방지).
     const idleListener = naver.maps.Event.addListener(map, "idle", () => {
       onBoundsRef.current(toBoundsParams(map));
+      setView(toViewState(map));
     });
 
     // 마커 Map은 useRef로 만든 동일 인스턴스가 유지되므로 정리 시점에 참조를 캡처해 둔다.
     const markers = markersRef.current;
     return () => {
       naver.maps.Event.removeListener(idleListener);
-      markers.forEach((marker) => marker.setMap(null));
+      markers.forEach((entry) => {
+        naver.maps.Event.removeListener(entry.listener);
+        entry.marker.setMap(null);
+      });
       markers.clear();
       userMarkerRef.current?.setMap(null);
       userMarkerRef.current = null;
@@ -170,48 +221,88 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     };
   }, [scriptLoaded]);
 
-  // 극장 마커 생성(지도·극장 목록이 준비되면). 초기 선택 상태는 selectedRef로 반영한다.
+  // 묶음 계산기. 극장 목록·선택·최대 줌이 바뀔 때만 다시 만들고, 지도를
+  // 움직이면 그 범위의 마커만 다시 고른다.
+  const clusters = useMemo(
+    () =>
+      maxZoom === null
+        ? null
+        : createTheatreClusters(theatres, selectedTheatreId, maxZoom),
+    [theatres, selectedTheatreId, maxZoom],
+  );
+  const items = useMemo(
+    () => (clusters && view ? clusters.getItems(view) : []),
+    [clusters, view],
+  );
+
+  // 마커 그리기. key가 같은 마커는 바뀐 값만 고치고, 사라진 마커만 지운다.
+  // 지도가 멈출 때마다 전부 다시 만들면 마커가 깜빡인다.
   useEffect(() => {
     const map = mapRef.current;
     if (!mapCreated || !map) return;
+    const markers = markersRef.current;
+    const keys = new Set<string>();
 
-    markersRef.current.forEach((marker) => marker.setMap(null));
-    markersRef.current.clear();
+    for (const item of items) {
+      keys.add(item.key);
+      const next = markerView(item);
+      const icon = {
+        content: next.content,
+        anchor: new naver.maps.Point(next.anchor.x, next.anchor.y),
+      };
+      const position = new naver.maps.LatLng(next.lat, next.lng);
+      const entry = markers.get(item.key);
 
-    theatres.forEach((theatre) => {
-      const isSelected = selectedRef.current === theatre.id;
-      const anchor = venueMarkerAnchor(isSelected);
-      const marker = new naver.maps.Marker({
-        map,
-        position: new naver.maps.LatLng(theatre.latitude, theatre.longitude),
-        icon: {
-          content: buildVenueMarkerContent(theatre.name, isSelected),
-          anchor: new naver.maps.Point(anchor.x, anchor.y),
-        },
-        zIndex: isSelected ? 100 : 1,
-      });
-      naver.maps.Event.addListener(marker, "click", () => {
-        onSelectRef.current(theatre.id);
-      });
-      markersRef.current.set(theatre.id, marker);
+      if (!entry) {
+        const marker = new naver.maps.Marker({
+          map,
+          position,
+          icon,
+          zIndex: next.zIndex,
+        });
+        const created: MarkerEntry = {
+          marker,
+          item,
+          // 누른 시점의 항목을 읽는다. 같은 마커가 다른 항목으로 고쳐 쓰일 수 있다.
+          listener: naver.maps.Event.addListener(marker, "click", () => {
+            const current = created.item;
+            if (current.kind === "theatre") {
+              onSelectRef.current(current.theatre.id);
+            } else {
+              // 묶음이 처음으로 나뉘는 줌까지 그 자리로 확대한다.
+              map.morph(
+                new naver.maps.LatLng(current.lat, current.lng),
+                current.expansionZoom,
+              );
+            }
+          }),
+        };
+        markers.set(item.key, created);
+        continue;
+      }
+
+      const prev = markerView(entry.item);
+      entry.item = item;
+      if (
+        prev.content !== next.content ||
+        prev.anchor.x !== next.anchor.x ||
+        prev.anchor.y !== next.anchor.y
+      ) {
+        entry.marker.setIcon(icon);
+      }
+      if (prev.lat !== next.lat || prev.lng !== next.lng) {
+        entry.marker.setPosition(position);
+      }
+      if (prev.zIndex !== next.zIndex) entry.marker.setZIndex(next.zIndex);
+    }
+
+    markers.forEach((entry, key) => {
+      if (keys.has(key)) return;
+      naver.maps.Event.removeListener(entry.listener);
+      entry.marker.setMap(null);
+      markers.delete(key);
     });
-  }, [mapCreated, theatres]);
-
-  // 선택된 극장 변경 시 마커 아이콘(크기·말풍선)과 z-index를 갱신한다.
-  useEffect(() => {
-    if (!mapCreated) return;
-    theatres.forEach((theatre) => {
-      const marker = markersRef.current.get(theatre.id);
-      if (!marker) return;
-      const isSelected = selectedTheatreId === theatre.id;
-      const anchor = venueMarkerAnchor(isSelected);
-      marker.setIcon({
-        content: buildVenueMarkerContent(theatre.name, isSelected),
-        anchor: new naver.maps.Point(anchor.x, anchor.y),
-      });
-      marker.setZIndex(isSelected ? 100 : 1);
-    });
-  }, [mapCreated, selectedTheatreId, theatres]);
+  }, [mapCreated, items]);
 
   // 현재 위치를 얻어 사용자 마커를 갱신하고 지도를 이동한다. 실패(거부 등)해도
   // 기본 좌표로 지도는 정상 동작한다.
@@ -244,6 +335,7 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
               // 바로 옮기고 그 범위를 즉시 알린다. 이후 idle은 같은 범위라 재조회되지 않는다.
               map.setCenter(latlng);
               onBoundsRef.current(toBoundsParams(map));
+              setView(toViewState(map));
             } else {
               // 이동이 끝나면 idle이 발생해 그 지역의 극장 목록을 다시 불러온다.
               map.panTo(latlng);

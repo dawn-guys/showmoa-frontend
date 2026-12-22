@@ -1,4 +1,5 @@
 /// <reference types="navermaps" />
+import type { MapViewState } from "@/app/(tabs)/map/_lib/marker-clusters";
 import type { TheatreBoundsParams } from "@/app/(tabs)/map/_types";
 
 // 네이버 지도 JS API v3 관련 상수·헬퍼. process.env.NEXT_PUBLIC_* 는
@@ -82,6 +83,31 @@ export function venueMarkerAnchor(selected: boolean): { x: number; y: number } {
   return { x: size / 2, y: size };
 }
 
+/** 묶음 마커 지름. 묶인 공연장이 많을수록 조금씩 커진다. */
+function clusterMarkerSize(count: number): number {
+  if (count < 10) return 36;
+  if (count < 100) return 42;
+  return 48;
+}
+
+/**
+ * 공연장 묶음 마커 HTML(주조색 원 + 묶인 공연장 수). 피그마 디자인이 없어 공연장
+ * 핀과 같은 주조색으로 만든 임시안이다.
+ */
+export function buildClusterMarkerContent(count: number): string {
+  const size = clusterMarkerSize(count);
+  return `<div style="display:flex;align-items:center;justify-content:center;width:${size}px;height:${size}px;border-radius:9999px;background:var(--primary);border:2px solid #ffffff;box-shadow:0 2px 6px rgba(0,0,0,0.3);color:#ffffff;font-size:${size < 42 ? 13 : 14}px;font-weight:700;line-height:1;">${count}</div>`;
+}
+
+/**
+ * 묶음 마커 앵커. 원의 중심을 좌표보다 17px 위(공연장 핀의 한가운데 높이)에 둔다.
+ * 핀은 좌표 위로 그려지므로, 원을 좌표 한가운데 두면 옆 핀과 더 자주 겹친다.
+ */
+export function clusterMarkerAnchor(count: number): { x: number; y: number } {
+  const size = clusterMarkerSize(count);
+  return { x: size / 2, y: size / 2 + 17 };
+}
+
 /** 사용자 현재 위치 마커 HTML(주조색 점 + 반투명 링). */
 export function buildUserMarkerContent(): string {
   return `<div style="position:relative;width:22px;height:22px;"><div style="position:absolute;inset:0;border-radius:9999px;background:var(--primary);opacity:0.25;"></div><div style="position:absolute;top:50%;left:50%;width:12px;height:12px;transform:translate(-50%,-50%);border-radius:9999px;background:var(--primary);border:2px solid #ffffff;box-shadow:0 1px 3px rgba(0,0,0,0.35);"></div></div>`;
@@ -97,6 +123,17 @@ export function buildUserMarkerContent(): string {
  * 중심 좌표를 함께 넘겨 결과가 지도 중심에서 가까운 순으로 오고 nearest가
  * 실제 최근접 극장에 붙게 한다.
  */
+/** 지도 범위와 줌을 마커 묶음 계산의 입력으로 바꾼다. 위경도는 toBoundsParams와 같은 이유로 접근자로 읽는다. */
+export function toViewState(map: naver.maps.Map): MapViewState {
+  const bounds = map.getBounds() as naver.maps.LatLngBounds;
+  const sw = bounds.getSW();
+  const ne = bounds.getNE();
+  return {
+    bbox: [sw.lng(), sw.lat(), ne.lng(), ne.lat()],
+    zoom: map.getZoom(),
+  };
+}
+
 export function toBoundsParams(map: naver.maps.Map): TheatreBoundsParams {
   const bounds = map.getBounds() as naver.maps.LatLngBounds;
   const sw = bounds.getSW();
