@@ -59,20 +59,27 @@ function CalendarFallback() {
 
 /** 로그인 캘린더 본문. 월간/주간 전환, 월 선택, 날짜별 공연 시트를 다룬다. */
 function CalendarLoggedIn() {
-  // 오늘(마운트 시점 고정). 오늘 강조·금주 계산의 기준이다.
+  // 오늘(마운트 시점 고정). 처음 선택 날짜이자 월간 뷰 오늘 요일 강조의 기준이다.
   const today = useMemo(() => new Date(), []);
 
   const [viewMode, setViewMode] = useState<CalendarViewMode>("month");
-  // 월간 달력의 기준 날짜(처음엔 오늘, 셀을 누르면 그 날짜)와 표시 달.
-  // 월 선택 휠 피커는 1~12월만 다루므로 연도는 당해년으로 고정한다.
+  // 기준 날짜(처음엔 오늘, 월간 셀이나 주간 요일을 누르면 그 날짜)와 표시 달.
+  // 월 선택 휠 피커는 1~12월만 다루므로 연도는 기준 날짜의 연도를 따른다.
   const [baseDate, setBaseDate] = useState<Date>(today);
   const [month, setMonthIndex] = useState(today.getMonth());
-  const year = today.getFullYear();
   // 선택 날짜: 기준 날짜의 일자를 표시 달로 옮긴 값. 그 달에 없는 일자(2월 31일 등)는
   // date-fns setMonth가 말일로 보정한다. 기준 일자를 따로 두어 2월(28일)을 거쳐
-  // 4월로 가도 31일 기준이 유지된다(4월 30일). 제목·셀 강조가 모두 이 값을 쓴다.
+  // 4월로 가도 31일 기준이 유지된다(4월 30일). 월간과 주간이 이 값 하나를 함께
+  // 써서, 보기를 바꿔도 제목·월간 셀 강조·주간에 보일 주가 그대로 이어진다.
   const selectedDate = setMonth(baseDate, month);
-  const [selectedWeekDate, setSelectedWeekDate] = useState<Date>(today);
+  const year = selectedDate.getFullYear();
+
+  // 날짜를 직접 고르면(월간 셀, 주간 요일) 기준 날짜와 표시 달을 함께 옮긴다.
+  // 주간에서 옆 달이나 다음 해의 요일을 골라도 월간이 그 달을 보여준다.
+  const selectDate = (date: Date) => {
+    setBaseDate(date);
+    setMonthIndex(date.getMonth());
+  };
 
   // 오버레이 열림 상태는 URL에 저장하되, 히스토리에는 쌓지 않는다(공통 옵션).
   const [pickerOpen, setPickerOpen] = useOverlayFlag("picker");
@@ -82,11 +89,9 @@ function CalendarLoggedIn() {
     parseAsString.withOptions(overlayUrlOptions),
   );
 
-  // 조회할 달. 주간 뷰는 선택한 요일이 기준이다. 한 주가 두 달에 걸칠 때
+  // 조회할 달은 선택 날짜가 속한 달이다. 주간 뷰에서 한 주가 두 달에 걸칠 때
   // (예: 9/28~10/4) 선택한 날이 속한 달을 받아야 그 날의 공연이 빠지지 않는다.
-  const monthParam = toMonthParam(
-    viewMode === "week" ? selectedWeekDate : new Date(year, month, 1),
-  );
+  const monthParam = toMonthParam(selectedDate);
   const { data, isLoading, isError } = useCalendar(monthParam);
   usePrefetchAdjacentMonths(monthParam, data !== undefined);
 
@@ -95,7 +100,7 @@ function CalendarLoggedIn() {
   // 시트의 연도도 함께 넣는다.
   const visibleDays =
     viewMode === "week"
-      ? getWeekDays(today)
+      ? getWeekDays(selectedDate)
       : buildMonthMatrix(year, month).flat();
   const { holidayDates, isLoading: isHolidayLoading } = useHolidayDates([
     visibleDays[0].getFullYear(),
@@ -119,22 +124,19 @@ function CalendarLoggedIn() {
 
   const performances = data ?? [];
 
-  // 제목은 현재 선택된 날짜다(주간은 선택한 요일, 월간은 선택 날짜).
+  // 제목은 선택 날짜다(월간·주간 공통).
   // 예: "수요일, 9월 23일". 영어 대신 한글 형식으로 가독성을 높인다.
-  const label = format(
-    viewMode === "week" ? selectedWeekDate : selectedDate,
-    "EEEE, M월 d일",
-    { locale: ko },
-  );
+  const label = format(selectedDate, "EEEE, M월 d일", { locale: ko });
 
   const handleToggleMode = () => {
+    // 선택 날짜는 그대로 두고 보기만 바꾼다.
     setViewMode((mode) => (mode === "month" ? "week" : "month"));
     // 뷰를 바꾸면 열려 있던 날짜 시트는 닫는다.
     setDayParam(null);
   };
 
   const handleApplyMonth = (nextMonth: number) => {
-    // 기준 일자는 그대로 두고 달만 바꾼다(선택 날짜는 위에서 보정해 계산).
+    // 기준 일자와 연도는 그대로 두고 달만 바꾼다(선택 날짜는 위에서 보정해 계산).
     setMonthIndex(nextMonth);
     setViewMode("month");
   };
@@ -179,16 +181,15 @@ function CalendarLoggedIn() {
             performances={performances}
             holidayDates={holidayDates}
             onSelectDay={(date) => {
-              setBaseDate(date);
+              selectDate(date);
               setDayParam(format(date, "yyyy-MM-dd"));
             }}
           />
         </>
       ) : (
         <WeekView
-          today={today}
-          selectedDate={selectedWeekDate}
-          onSelectDate={setSelectedWeekDate}
+          selectedDate={selectedDate}
+          onSelectDate={selectDate}
           performances={performances}
           holidayDates={holidayDates}
           onRemove={removeWishlist}

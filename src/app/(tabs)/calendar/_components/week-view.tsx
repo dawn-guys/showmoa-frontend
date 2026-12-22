@@ -6,9 +6,7 @@ import { WeekdayHeader } from "./weekday-header";
 import { CalendarPerformanceItem } from "./calendar-performance-item";
 
 interface WeekViewProps {
-  /** 오늘. 이번 주(월~일)를 계산하는 기준이다. */
-  today: Date;
-  /** 선택된 요일(이번 주 안의 날짜) */
+  /** 선택 날짜. 이 날짜가 속한 주(월~일)를 보여주고, 그 요일을 강조한다. */
   selectedDate: Date;
   /** 요일 선택 콜백 */
   onSelectDate: (date: Date) => void;
@@ -21,18 +19,17 @@ interface WeekViewProps {
 }
 
 /**
- * 주간 달력 뷰. 이번 주 요일을 선택하면 그 날의 공연 목록을 보여준다.
- * 목록 항목은 포스터·제목·위치·기간·하트를 제공한다.
+ * 주간 달력 뷰. 선택 날짜가 속한 주(처음에는 이번 주)를 보여주고, 요일을
+ * 선택하면 그 날의 공연 목록을 보여준다. 목록 항목은 포스터·제목·위치·기간·하트를 제공한다.
  */
 export function WeekView({
-  today,
   selectedDate,
   onSelectDate,
   performances,
   holidayDates,
   onRemove,
 }: WeekViewProps) {
-  const weekDays = getWeekDays(today);
+  const weekDays = getWeekDays(selectedDate);
   const dayPerformances = getPerformancesForDay(
     performances,
     selectedDate,
@@ -42,7 +39,6 @@ export function WeekView({
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <WeekdayHeader
-        today={today}
         weekDays={weekDays}
         selectedDate={selectedDate}
         onSelectDate={onSelectDate}
