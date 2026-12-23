@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQueryState } from "nuqs";
 import { ConfirmModal } from "@/shared/components/confirm-modal";
@@ -9,7 +9,9 @@ import {
   PrivacyPolicyContent,
 } from "@/shared/components/legal-content";
 import { LegalDrawer } from "@/shared/components/legal-drawer";
+import { AnimatedToast } from "@/shared/components/toast";
 import { Skeleton } from "@/shared/components/ui/skeleton";
+import { IS_PUSH_CONFIGURED } from "@/shared/constants/push";
 import { useAuth } from "@/shared/hooks/useAuth";
 import { useLogout } from "@/shared/hooks/useLogout";
 import {
@@ -17,6 +19,7 @@ import {
   useOverlayFlag,
 } from "@/shared/hooks/useOverlayFlag";
 import type { UserResponse } from "@/shared/types/auth";
+import { PushToggleRow } from "./push-toggle-row";
 import { SettingRow } from "./setting-row";
 
 /**
@@ -51,6 +54,14 @@ function SettingWithOverlays() {
   const user = leavingUser ?? currentUser;
   const showAccount = leavingUser !== null || isLoggedIn;
 
+  // 알림 설정 실패 토스트. 3초 뒤 닫는다.
+  const [toast, setToast] = useState<string | null>(null);
+  useEffect(() => {
+    if (!toast) return;
+    const timer = setTimeout(() => setToast(null), 3000);
+    return () => clearTimeout(timer);
+  }, [toast]);
+
   const handleLogout = async () => {
     setLeavingUser(currentUser);
     try {
@@ -71,7 +82,10 @@ function SettingWithOverlays() {
         user={showAccount ? user : null}
         onOpenPolicy={setPolicy}
         onOpenLogout={() => setLogoutOpen(true)}
+        onPushFail={setToast}
       />
+
+      <AnimatedToast open={!!toast} message={toast ?? ""} variant="error" />
 
       {/* 로그아웃 모달 */}
       <ConfirmModal
@@ -110,6 +124,8 @@ interface SettingContentProps {
   /** 오버레이 열기. 정적 HTML(fallback)에서는 아직 동작이 없어 생략한다. */
   onOpenPolicy?: (policy: "privacy" | "location") => void;
   onOpenLogout?: () => void;
+  /** 알림 설정을 바꾸지 못했을 때 보여줄 문구를 넘긴다. */
+  onPushFail?: (message: string) => void;
 }
 
 function SettingContent({
@@ -117,6 +133,7 @@ function SettingContent({
   user,
   onOpenPolicy,
   onOpenLogout,
+  onPushFail,
 }: SettingContentProps) {
   return (
     <div className="mt-[25px] flex flex-col gap-8 px-4">
@@ -158,6 +175,19 @@ function SettingContent({
           )}
         </div>
       </section>
+
+      {/* 알림. Firebase 값이 없는 환경에서는 켤 수 없어 숨긴다. */}
+      {user && IS_PUSH_CONFIGURED && (
+        <section className="flex flex-col">
+          <h2 className="text-h1 font-[400] text-primary">알림</h2>
+          <div className="mt-[18px] flex flex-col">
+            <PushToggleRow
+              userId={user.id}
+              onFail={(message) => onPushFail?.(message)}
+            />
+          </div>
+        </section>
+      )}
 
       {/* 운영 정책 */}
       <section className="flex flex-col">

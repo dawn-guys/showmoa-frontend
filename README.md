@@ -328,6 +328,7 @@ pnpm dev
 | --- | --- |
 | `NEXT_PUBLIC_NAVER_MAP_CLIENT_ID` | 네이버 지도 JS API v3 클라이언트 ID. 키에 등록된 도메인(로컬은 `http://localhost:3000`)에서만 지도가 열립니다 |
 | `NEXT_PUBLIC_NAVER_MAP_STYLE_ID` | 네이버 지도 스타일 에디터의 스타일 ID. 비우면 기본 스타일 |
+| `NEXT_PUBLIC_FIREBASE_*` | 웹 푸시(FCM)용 웹 앱 설정과 VAPID 공개 키. 5개 중 하나라도 비우면 알림 토글을 숨깁니다 |
 | `BACKEND_API_URL` | 백엔드 주소. 서버에서만 읽으며, 비우면 배포된 개발 백엔드 |
 | `AUTH_REFRESH_MAX_AGE_SECONDS` | 리프레시 토큰 쿠키(`sm_rt`) 수명(초). 기본 14일(1209600) |
 
