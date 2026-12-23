@@ -2,6 +2,7 @@
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { sessionFetch } from "@/shared/lib/api";
+import { releasePushBeforeLogout } from "@/shared/lib/push";
 import { resetUserScopedQueries } from "@/shared/lib/query-client";
 import { queryKeys } from "@/shared/lib/query-keys";
 
@@ -20,7 +21,10 @@ export function useLogout() {
   const queryClient = useQueryClient();
 
   const logout = useMutation({
-    mutationFn: () => sessionFetch("/api/auth/logout"),
+    mutationFn: async () => {
+      await releasePushBeforeLogout();
+      return sessionFetch("/api/auth/logout");
+    },
     onSettled: async () => {
       queryClient.setQueryData(queryKeys.auth.me(), null);
       resetUserScopedQueries(queryClient);
