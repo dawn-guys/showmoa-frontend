@@ -93,7 +93,7 @@
 - [x] 알림 클릭 시 읽음 처리 요청 + 비활성 색상 반영(낙관적 업데이트) — `PATCH /api/notifications/{id}/read`. 전체 읽음(`read-all`)은 쓰지 않는다
 - [x] 교체 후 `src/shared/mocks/notification.ts` 삭제
 - [x] 계약이 Phase 2 안에 안 나오면 알림 탭을 숨길지, Phase 3로 넘길지 결정 — Phase 3(#104)에서 연동했다
-- 알림 설정 화면(`GET`/`PUT /api/notification-settings`)은 만들지 않았다. 알림함은 들어가야 보이는 화면이라 끌 이유가 적고, 웹 푸시(#105)를 붙일 때 다시 정한다. 프록시의 `PUT`은 #104에서 추가했다
+- 알림 설정 화면(`GET`/`PUT /api/notification-settings`)은 만들지 않았다. 알림함은 들어가야 보이는 화면이라 끌 이유가 적고, 웹 푸시(#105)에는 기기별 토글만 두고 종류별 설정은 만들지 않았다. 프록시의 `PUT`은 #104에서 추가했다
 
 ## Phase 2 완료 조건 (제안)
 
